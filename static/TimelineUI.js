@@ -1,4 +1,4 @@
-// TimelineUI.js - Complete Timeline UI Management
+// TimelineUI.js - Complete Timeline UI Management with Audio and Flip
 import { TimelineUtils } from './TimelineUtils.js';
 
 export class TimelineUI {
@@ -8,37 +8,16 @@ export class TimelineUI {
     }
 
     createUIElements() {
-        this.engine.timelineContainer = document.getElementById('timelineContainer');
-        this.engine.timelineTrack = document.getElementById('timelineTrack');
+        // Tìm các phần tử timeline trong DOM
+        this.engine.timelineTrack = document.getElementById('videoTrack');
 
-        if (!this.engine.timelineContainer) {
-            console.error('❌ Timeline container not found');
+        if (!this.engine.timelineTrack) {
+            console.error('❌ Timeline track not found');
             return;
-        }
-
-        // Tạo viewport nếu chưa có
-        if (!this.engine.timelineViewport) {
-            const viewport = document.createElement('div');
-            viewport.className = 'timeline-viewport';
-            viewport.innerHTML = `
-                <div class="timeline-ruler" id="timelineRuler"></div>
-                <div class="timeline-track" id="timelineTrack"></div>
-            `;
-
-            const existingTrack = this.engine.timelineContainer.querySelector('#timelineTrack');
-            if (existingTrack) {
-                this.engine.timelineContainer.removeChild(existingTrack);
-            }
-            this.engine.timelineContainer.appendChild(viewport);
-            this.engine.timelineViewport = viewport;
-            this.engine.timelineTrack = viewport.querySelector('.timeline-track');
         }
 
         this.setupTimelineDragAndDrop();
         this.createPlayhead();
-        this.createTimelineControls();
-
-        // Khởi tạo source files
         this.updateSourceFiles();
     }
 
@@ -51,312 +30,277 @@ export class TimelineUI {
     // ========== SOURCE FILES MANAGEMENT ==========
 
     updateSourceFiles() {
-        const sourceFilesContainer = document.getElementById('source-files');
-        if (!sourceFilesContainer) {
-            console.warn('⚠️ Source files container not found');
+        const filesList = document.getElementById('filesList');
+        if (!filesList) {
+            console.warn('⚠️ Files list container not found');
             return;
         }
 
         // Lấy danh sách file từ global state
-        const allFiles = [...(window.currentFiles?.downloads || []), ...(window.currentFiles?.outputs || [])];
+        const allFiles = [
+            ...(window.currentFiles?.downloads || []),
+            ...(window.currentFiles?.outputs || [])
+        ];
 
         if (allFiles.length === 0) {
-            sourceFilesContainer.innerHTML = `
-                <div class="source-files-empty">
-                    <p>📁 No files available</p>
-                    <p class="empty-hint">Download or process videos first</p>
+            filesList.innerHTML = `
+                <div class="empty-state">
+                    <div class="empty-icon">📁</div>
+                    <p>No media files</p>
+                    <small>Download videos to get started</small>
                 </div>
             `;
             return;
         }
 
-        const validFiles = allFiles.filter(file =>
-            file && file.path && file.name && file.type === 'video'
-        );
-
-        if (validFiles.length === 0) {
-            sourceFilesContainer.innerHTML = `
-                <div class="source-files-empty">
-                    <p>🎬 No video files found</p>
-                    <p class="empty-hint">Only video files are shown here</p>
-                </div>
-            `;
-            return;
-        }
-
-        sourceFilesContainer.innerHTML = validFiles.map(file => `
-            <div class="source-file-item" 
-                 draggable="true" 
-                 data-file-path="${file.path}" 
-                 data-file-name="${file.name}"
-                 data-file-duration="${file.duration || 0}">
-                <div class="source-file-thumbnail">
-                    <div class="file-icon">🎬</div>
-                </div>
-                <div class="source-file-info">
-                    <div class="source-file-name" title="${file.name}">${file.name}</div>
-                    <div class="source-file-meta">
-                        ${this.utils.formatTime(file.duration || 0)} • 
-                        ${file.width || 0}x${file.height || 0}
+        filesList.innerHTML = allFiles.map(file => `
+            <div class="file-item" 
+                 data-path="${file.path}"
+                 draggable="true"
+                 onclick="selectFile('${file.path}')">
+                <div class="file-icon">${this.getFileIcon(file.name)}</div>
+                <div class="file-info">
+                    <div class="file-name">${file.name}</div>
+                    <div class="file-details">
+                        ${this.utils.formatTime(file.duration)} • ${file.width}x${file.height} • 
+                        ${this.formatFileSize(file.size || 0)}
                     </div>
                 </div>
-                <div class="source-file-actions">
-                    <button class="btn btn-sm btn-success add-to-timeline-btn" 
-                            data-file-path="${file.path}"
-                            title="Add to Timeline">➕</button>
+                <div class="file-actions">
+                    <button class="icon-btn" onclick="event.stopPropagation(); previewFile('${file.path}')" title="Preview">👁️</button>
+                    <button class="icon-btn" onclick="event.stopPropagation(); addFileToTimeline('${file.path}')" title="Add to Timeline">➕</button>
                 </div>
             </div>
         `).join('');
 
-        // Thêm event listeners
-        this.setupSourceFileInteractions();
+        this.setupSourceFileDrag();
     }
 
-    setupSourceFileInteractions() {
-        const sourceFilesContainer = document.getElementById('source-files');
-        if (!sourceFilesContainer) return;
+    getFileIcon(filename) {
+        if (filename.match(/\.(mp4|avi|mov|mkv|webm)$/i)) return '🎬';
+        if (filename.match(/\.(mp3|wav|aac|m4a|ogg|flac)$/i)) return '🎵';
+        return '📄';
+    }
 
-        // Xử lý kéo thả
-        sourceFilesContainer.querySelectorAll('.source-file-item').forEach(item => {
-            item.addEventListener('dragstart', this.handleSourceFileDragStart.bind(this));
-        });
+    formatFileSize(bytes) {
+        if (!bytes || bytes === 0) return '0 B';
+        const k = 1024;
+        const sizes = ['B', 'KB', 'MB', 'GB'];
+        const i = Math.floor(Math.log(bytes) / Math.log(k));
+        return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
+    }
 
-        // Xử lý click nút thêm
-        sourceFilesContainer.querySelectorAll('.add-to-timeline-btn').forEach(btn => {
-            btn.addEventListener('click', (e) => {
-                e.stopPropagation();
-                const filePath = btn.getAttribute('data-file-path');
-                this.addSourceFileToTimeline(filePath);
+    setupSourceFileDrag() {
+        const filesList = document.getElementById('filesList');
+        if (!filesList) return;
+
+        filesList.querySelectorAll('.file-item').forEach(item => {
+            item.addEventListener('dragstart', (e) => {
+                const filePath = item.getAttribute('data-path');
+                if (filePath) {
+                    e.dataTransfer.setData('text/plain', filePath);
+                    e.dataTransfer.effectAllowed = 'copy';
+                    item.classList.add('dragging');
+                }
             });
-        });
 
-        // Xử lý double click để thêm
-        sourceFilesContainer.querySelectorAll('.source-file-item').forEach(item => {
-            item.addEventListener('dblclick', () => {
-                const filePath = item.getAttribute('data-file-path');
-                this.addSourceFileToTimeline(filePath);
+            item.addEventListener('dragend', () => {
+                item.classList.remove('dragging');
             });
         });
     }
 
-    handleSourceFileDragStart(e) {
-        const filePath = e.target.getAttribute('data-file-path') ||
-                        e.target.closest('.source-file-item').getAttribute('data-file-path');
-        const fileName = e.target.getAttribute('data-file-name') ||
-                        e.target.closest('.source-file-item').getAttribute('data-file-name');
+    // ========== TIMELINE DRAG & DROP ==========
 
-        if (filePath) {
-            e.dataTransfer.setData('text/plain', JSON.stringify({
-                path: filePath,
-                name: fileName,
-                type: 'video'
-            }));
-            e.dataTransfer.effectAllowed = 'copy';
+    setupTimelineDragAndDrop() {
+        const videoTrack = document.getElementById('videoTrack');
+        const audioTrack = document.getElementById('audioTrack');
 
-            this.engine.showInfo(`📤 Dragging "${fileName}" to timeline...`);
+        if (videoTrack) {
+            this.setupTrackDropZone(videoTrack, 'video');
+        }
+        if (audioTrack) {
+            this.setupTrackDropZone(audioTrack, 'audio');
         }
     }
 
-    addSourceFileToTimeline(filePath) {
-        if (!filePath) return;
+    setupTrackDropZone(trackElement, type) {
+        trackElement.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            trackElement.classList.add('drag-over');
+            e.dataTransfer.dropEffect = 'copy';
+        });
 
-        const allFiles = [...(window.currentFiles?.downloads || []), ...(window.currentFiles?.outputs || [])];
+        trackElement.addEventListener('dragleave', () => {
+            trackElement.classList.remove('drag-over');
+        });
+
+        trackElement.addEventListener('drop', (e) => {
+            e.preventDefault();
+            trackElement.classList.remove('drag-over');
+
+            const filePath = e.dataTransfer.getData('text/plain');
+            if (filePath) {
+                this.addFileToTimeline(filePath, type);
+            }
+        });
+    }
+
+    addFileToTimeline(filePath, type = 'video') {
+        const allFiles = [
+            ...(window.currentFiles?.downloads || []),
+            ...(window.currentFiles?.outputs || [])
+        ];
         const fileData = allFiles.find(file => file.path === filePath);
 
         if (fileData) {
-            this.engine.addToTimeline(filePath, 0, null, fileData.name);
+            if (type === 'audio') {
+                this.engine.addAudioToTimeline(filePath, fileData.name);
+            } else {
+                this.engine.addToTimeline(filePath, 0, null, fileData.name);
+            }
             this.engine.showSuccess(`✅ Added "${fileData.name}" to timeline`);
         } else {
             this.engine.showError('❌ File not found');
         }
     }
 
-    // ========== TIMELINE DRAG & DROP ==========
-
-    setupTimelineDragAndDrop() {
-        if (!this.engine.timelineContainer) return;
-
-        this.engine.timelineContainer.addEventListener('dragover', (e) => {
-            if (e.dataTransfer.types.includes('Files') || e.dataTransfer.types.includes('text/plain')) {
-                e.preventDefault();
-                this.engine.timelineContainer.classList.add('drag-over');
-            }
-        });
-
-        this.engine.timelineContainer.addEventListener('dragleave', (e) => {
-            if (!e.relatedTarget || e.relatedTarget.nodeName === 'HTML') {
-                this.engine.timelineContainer.classList.remove('drag-over');
-            }
-        });
-
-        this.engine.timelineContainer.addEventListener('drop', (e) => {
-            e.preventDefault();
-            this.engine.timelineContainer.classList.remove('drag-over');
-
-            if (e.dataTransfer.files.length > 0) {
-                this.handleFileDrop(e);
-            } else if (e.dataTransfer.types.includes('text/plain')) {
-                this.handleInternalDrop(e);
-            }
-        });
-    }
-
-    handleFileDrop(e) {
-        e.preventDefault();
-        this.engine.timelineContainer.classList.remove('drag-over');
-
-        const files = Array.from(e.dataTransfer.files);
-        const videoFiles = files.filter(file => file.type.startsWith('video/'));
-        const audioFiles = files.filter(file => file.type.startsWith('audio/'));
-
-        if (videoFiles.length > 0) {
-            this.engine.showInfo(`📥 Processing ${videoFiles.length} video file(s)...`);
-            videoFiles.forEach(file => {
-                const objectURL = URL.createObjectURL(file);
-                this.engine.addToTimeline(objectURL, this.getNextAvailablePosition(), null, file.name);
-            });
-        }
-
-        if (audioFiles.length > 0) {
-            audioFiles.forEach(file => {
-                const objectURL = URL.createObjectURL(file);
-                this.engine.addAudioToTimeline(objectURL, file.name);
-            });
-        }
-    }
-
-    handleInternalDrop(e) {
-        try {
-            const clipDataText = e.dataTransfer.getData('text/plain');
-            if (!clipDataText) return;
-
-            let clipData;
-            try {
-                clipData = JSON.parse(clipDataText);
-            } catch (parseError) {
-                console.error('❌ Failed to parse clip data:', parseError);
-                return;
-            }
-
-            if (clipData && clipData.path) {
-                const rect = this.engine.timelineTrack.getBoundingClientRect();
-                const dropX = Math.max(0, e.clientX - rect.left);
-                const startTime = dropX / this.engine.PIXELS_PER_SECOND;
-
-                const existingClip = this.engine.timelineClips.find(clip => clip.file === clipData.path);
-                if (existingClip) {
-                    this.engine.showWarning(`⚠️ "${clipData.name}" is already in timeline`);
-                    return;
-                }
-
-                this.engine.addToTimeline(clipData.path, startTime, null, clipData.name);
-            }
-        } catch (error) {
-            console.error('❌ Error handling internal drop:', error);
-        }
-    }
-
-    getNextAvailablePosition() {
-        if (this.engine.timelineClips.length === 0) return 0;
-        const lastClip = this.engine.timelineClips[this.engine.timelineClips.length - 1];
-        return lastClip.timelineEnd + 0.5;
-    }
-
     // ========== TIMELINE RENDERING ==========
 
     updateTimelineUI() {
-        if (!this.engine.timelineTrack) return;
+        const videoTrack = document.getElementById('videoTrack');
+        const audioTrack = document.getElementById('audioTrack');
 
-        const currentTime = performance.now();
-        if (currentTime - this.engine.lastUpdateTime < this.engine.updateInterval) {
-            return;
-        }
-        this.engine.lastUpdateTime = currentTime;
+        if (!videoTrack || !audioTrack) return;
+
+        // Clear tracks
+        videoTrack.innerHTML = '';
+        audioTrack.innerHTML = '';
 
         if (this.engine.timelineClips.length === 0 && this.engine.audioClips.length === 0) {
-            this.engine.timelineTrack.innerHTML = `
-                <div class="timeline-empty">
-                    <div>🎬</div>
-                    <p>No clips in timeline</p>
-                    <p class="timeline-empty-hint">Drag videos here or double-click files to add</p>
+            videoTrack.innerHTML = `
+                <div class="empty-timeline">
+                    <p>Drag video files here to start editing</p>
                 </div>
             `;
-            this.createPlayhead();
-        } else {
-            let timelineHTML = '';
-
-            // Add video clips
-            this.engine.timelineClips.forEach((clip) => {
-                const clipWidth = Math.max(40, clip.duration * this.engine.PIXELS_PER_SECOND);
-                timelineHTML += this.generateClipHTML(clip, clipWidth, false);
-            });
-
-            // Add audio clips
-            this.engine.audioClips.forEach((clip) => {
-                const clipWidth = Math.max(40, clip.duration * this.engine.PIXELS_PER_SECOND);
-                timelineHTML += this.generateClipHTML(clip, clipWidth, true);
-            });
-
-            this.engine.timelineTrack.innerHTML = timelineHTML;
-            this.setupClipInteractions();
-            this.createPlayhead();
-            this.updatePlayhead();
+            audioTrack.innerHTML = `
+                <div class="empty-timeline">
+                    <p>Drag audio files here</p>
+                </div>
+            `;
+            return;
         }
 
-        this.updateTimelineStats();
-        this.updateTimeDisplay();
-    }
-
-    generateClipHTML(clip, clipWidth, isAudio) {
-        const selected = this.engine.selectedClipId === clip.id ? 'selected' : '';
-        const audioClass = isAudio ? 'audio-clip' : '';
-
-        return `
-            <div class="timeline-clip ${audioClass} ${selected}" 
-                 data-clip-id="${clip.id}" 
-                 style="left: ${clip.position.x}px; top: ${clip.position.y}px; width: ${clipWidth}px; ${!isAudio ? `z-index: ${clip.zIndex};` : ''}"
-                 draggable="false">
-                <div class="clip-content">
-                    <div class="clip-thumbnail">
-                        <div class="clip-thumbnail-placeholder">${isAudio ? '🎵' : '🎬'}</div>
-                        ${!isAudio ? `<div class="clip-layer">${clip.zIndex}</div>` : ''}
-                    </div>
-                    <div class="clip-info">
-                        <div class="clip-name">${clip.name}</div>
-                        <div class="clip-duration">${this.utils.formatTime(clip.duration)}</div>
-                    </div>
-                    <div class="clip-controls">
-                        ${!isAudio ? `
-                            <button class="clip-btn preview-clip-btn" data-clip-id="${clip.id}" title="Preview">▶️</button>
-                            <button class="clip-btn split-clip-btn" data-clip-id="${clip.id}" title="Split">✂️</button>
-                            <button class="clip-btn edit-clip-btn" data-clip-id="${clip.id}" title="Edit">✏️</button>
-                        ` : ''}
-                        <button class="clip-btn remove-clip-btn" data-clip-id="${clip.id}" title="Delete">🗑️</button>
-                    </div>
-                </div>
-                ${!isAudio ? `
-                    <div class="clip-resize-handle left" data-clip-id="${clip.id}"></div>
-                    <div class="clip-resize-handle right" data-clip-id="${clip.id}"></div>
-                ` : ''}
-            </div>
-        `;
-    }
-
-    setupClipInteractions() {
+        // Render video clips
         this.engine.timelineClips.forEach(clip => {
-            const clipElement = document.querySelector(`[data-clip-id="${clip.id}"]`);
-            if (clipElement) {
-                this.makeClipDraggable(clipElement, clip.id);
-                this.makeClipResizable(clipElement, clip.id);
+            const clipElement = this.createClipElement(clip, 'video');
+            videoTrack.appendChild(clipElement);
+        });
+
+        // Render audio clips
+        this.engine.audioClips.forEach(clip => {
+            const clipElement = this.createClipElement(clip, 'audio');
+            audioTrack.appendChild(clipElement);
+        });
+
+        this.createPlayhead();
+        this.updatePlayhead();
+    }
+
+    createClipElement(clip, type) {
+        const clipElement = document.createElement('div');
+        clipElement.className = `timeline-clip ${type}-clip ${clip.flip ? 'flipped' : ''}`;
+        clipElement.setAttribute('data-clip-id', clip.id);
+        clipElement.setAttribute('data-clip-type', type);
+
+        const clipWidth = Math.max(40, clip.duration * this.engine.PIXELS_PER_SECOND);
+        clipElement.style.width = `${clipWidth}px`;
+        clipElement.style.left = `${clip.position.x}px`;
+        clipElement.style.top = `${clip.position.y}px`;
+
+        if (type === 'video') {
+            clipElement.style.zIndex = clip.zIndex;
+        }
+
+        const isAudio = type === 'audio';
+        const flipIcon = clip.flip ? '🔄' : '↔️';
+        const flipTitle = clip.flip ? 'Unflip Video' : 'Flip Video';
+
+        clipElement.innerHTML = `
+            <div class="clip-content">
+                <div class="clip-thumbnail">
+                    <div class="clip-thumbnail-placeholder">${isAudio ? '🎵' : '🎬'}</div>
+                    ${!isAudio ? `<div class="clip-layer">${clip.zIndex}</div>` : ''}
+                    ${clip.flip ? '<div class="clip-flip-indicator">🔄</div>' : ''}
+                </div>
+                <div class="clip-info">
+                    <div class="clip-name" title="${clip.name}">${clip.name}</div>
+                    <div class="clip-duration">${this.utils.formatTime(clip.duration)}</div>
+                    ${!isAudio ? `<div class="clip-speed">${clip.speed}x</div>` : ''}
+                </div>
+                <div class="clip-controls">
+                    <button class="clip-btn preview-btn" data-clip-id="${clip.id}" title="Preview Clip">▶️</button>
+                    ${!isAudio ? `
+                        <button class="clip-btn flip-btn" data-clip-id="${clip.id}" title="${flipTitle}">${flipIcon}</button>
+                    ` : ''}
+                    <button class="clip-btn edit-btn" data-clip-id="${clip.id}" title="Edit Properties">⚙️</button>
+                    <button class="clip-btn delete-btn" data-clip-id="${clip.id}" title="Delete Clip">🗑️</button>
+                </div>
+            </div>
+            ${!isAudio ? `
+                <div class="clip-resize-handle left" data-clip-id="${clip.id}" title="Resize Start"></div>
+                <div class="clip-resize-handle right" data-clip-id="${clip.id}" title="Resize End"></div>
+            ` : ''}
+        `;
+
+        this.setupClipInteractions(clipElement, clip.id);
+        return clipElement;
+    }
+
+    setupClipInteractions(clipElement, clipId) {
+        // Click to select
+        clipElement.addEventListener('click', (e) => {
+            if (!e.target.classList.contains('clip-btn')) {
+                this.engine.selectClip(clipId);
             }
         });
 
-        this.engine.audioClips.forEach(clip => {
-            const clipElement = document.querySelector(`[data-clip-id="${clip.id}"]`);
-            if (clipElement) {
-                this.makeClipDraggable(clipElement, clip.id);
-            }
+        // Button events
+        clipElement.querySelectorAll('.preview-btn').forEach(btn => {
+            btn.addEventListener('click', (e) => {
+                e.stopPropagation();
+                this.engine.previewClip(clipId);
+            });
         });
+
+        clipElement.querySelectorAll('.flip-btn').forEach(btn => {
+            btn.addEventListener('click', (e) => {
+                e.stopPropagation();
+                this.engine.flipClip(clipId);
+            });
+        });
+
+        clipElement.querySelectorAll('.edit-btn').forEach(btn => {
+            btn.addEventListener('click', (e) => {
+                e.stopPropagation();
+                this.engine.selectClip(clipId);
+            });
+        });
+
+        clipElement.querySelectorAll('.delete-btn').forEach(btn => {
+            btn.addEventListener('click', (e) => {
+                e.stopPropagation();
+                this.engine.removeFromTimeline(clipId);
+            });
+        });
+
+        // Drag functionality
+        this.makeClipDraggable(clipElement, clipId);
+
+        // Resize functionality (video only)
+        if (!clipElement.classList.contains('audio-clip')) {
+            this.makeClipResizable(clipElement, clipId);
+        }
     }
 
     makeClipDraggable(clipElement, clipId) {
@@ -474,43 +418,13 @@ export class TimelineUI {
         if (rightHandle) setupResizeHandle(rightHandle, 'right');
     }
 
-    // ========== TIMELINE CONTROLS ==========
-
-    createTimelineControls() {
-        if (!document.getElementById('timelineControlPanel')) {
-            const controlPanel = document.createElement('div');
-            controlPanel.id = 'timelineControlPanel';
-            controlPanel.className = 'timeline-control-panel';
-            controlPanel.innerHTML = `
-                <div class="control-group">
-                    <button class="btn btn-sm play-timeline-btn" title="Play/Pause Timeline">▶️</button>
-                    <button class="btn btn-sm seek-start-btn" title="Go to Start">⏮️</button>
-                    <button class="btn btn-sm seek-end-btn" title="Go to End">⏭️</button>
-                    <span class="time-display">
-                        <span id="currentTimeDisplay">00:00</span> / 
-                        <span id="totalTimeDisplay">00:00</span>
-                    </span>
-                </div>
-                <div class="control-group">
-                    <button class="btn btn-sm" onclick="window.timelineEngine.zoomOut()" title="Zoom Out">🔍➖</button>
-                    <span id="timelineZoom">${this.engine.zoomLevel}%</span>
-                    <button class="btn btn-sm" onclick="window.timelineEngine.zoomIn()" title="Zoom In">🔍➕</button>
-                </div>
-                <div class="control-group">
-                    <button class="btn btn-sm" onclick="window.timelineEngine.toggleSnap()" title="Toggle Snap to Grid">🧲</button>
-                    <button class="btn btn-sm" onclick="window.timelineEngine.splitAtPlayhead()" title="Split at Playhead">✂️</button>
-                    <button class="btn btn-sm" onclick="window.timelineEngine.exportTimeline()" title="Export Timeline">📤</button>
-                </div>
-            `;
-
-            this.engine.timelineContainer.parentNode.insertBefore(controlPanel, this.engine.timelineContainer);
-        }
-    }
-
     // ========== PLAYHEAD MANAGEMENT ==========
 
     createPlayhead() {
-        const existingPlayhead = this.engine.timelineTrack.querySelector('.playhead');
+        const videoTrack = document.getElementById('videoTrack');
+        if (!videoTrack) return;
+
+        const existingPlayhead = videoTrack.querySelector('.playhead');
         if (existingPlayhead) existingPlayhead.remove();
 
         const playhead = document.createElement('div');
@@ -520,7 +434,7 @@ export class TimelineUI {
             <div class="playhead-handle"></div>
             <div class="playhead-time">00:00</div>
         `;
-        this.engine.timelineTrack.appendChild(playhead);
+        videoTrack.appendChild(playhead);
         this.engine.playheadElement = playhead;
 
         this.setupPlayheadDrag();
@@ -534,7 +448,8 @@ export class TimelineUI {
         const mouseMoveHandler = (e) => {
             if (!isDragging) return;
 
-            const rect = this.engine.timelineTrack.getBoundingClientRect();
+            const track = this.engine.playheadElement.parentElement;
+            const rect = track.getBoundingClientRect();
             const x = Math.max(0, Math.min(e.clientX - rect.left, rect.width));
             this.engine.playheadPosition = (x / rect.width) * (this.engine.totalDuration / this.engine.PIXELS_PER_SECOND);
 
@@ -571,10 +486,7 @@ export class TimelineUI {
         const timeDisplay = this.engine.playheadElement.querySelector('.playhead-time');
         if (timeDisplay) {
             timeDisplay.textContent = this.utils.formatTime(this.engine.playheadPosition);
-            timeDisplay.style.left = x + 'px';
         }
-
-        this.updateTimeDisplay();
     }
 
     // ========== TIMELINE RULER ==========
@@ -583,24 +495,66 @@ export class TimelineUI {
         const ruler = document.getElementById('timelineRuler');
         if (!ruler) return;
 
-        const width = Math.max(800, this.engine.totalDuration);
-        const markSpacing = this.engine.PIXELS_PER_SECOND;
-        let rulerHTML = '';
+        const totalSeconds = this.engine.totalDuration / this.engine.PIXELS_PER_SECOND;
+        const width = this.engine.totalDuration;
 
-        for (let x = 0; x <= width; x += markSpacing) {
-            const seconds = x / this.engine.PIXELS_PER_SECOND;
+        // Xác định khoảng cách giữa các vạch dựa trên zoom level
+        let markSpacing;
+        let timeStep;
+
+        if (this.engine.zoomLevel <= 50) {
+            markSpacing = this.engine.PIXELS_PER_SECOND * 10; // 10 giây
+            timeStep = 10;
+        } else if (this.engine.zoomLevel <= 100) {
+            markSpacing = this.engine.PIXELS_PER_SECOND * 5; // 5 giây
+            timeStep = 5;
+        } else if (this.engine.zoomLevel <= 150) {
+            markSpacing = this.engine.PIXELS_PER_SECOND * 2; // 2 giây
+            timeStep = 2;
+        } else {
+            markSpacing = this.engine.PIXELS_PER_SECOND; // 1 giây
+            timeStep = 1;
+        }
+
+        let rulerHTML = '';
+        const maxMarks = Math.ceil(width / markSpacing);
+
+        for (let i = 0; i <= maxMarks; i++) {
+            const x = i * markSpacing;
+            const seconds = i * timeStep;
+
+            if (x > width) break;
+
             const minutes = Math.floor(seconds / 60);
             const remainingSeconds = Math.floor(seconds % 60);
-            const isMajorMark = seconds % 5 === 0;
+
+            // Vạch chính mỗi 10 giây hoặc mỗi phút
+            const isMajorMark = seconds % 10 === 0 || seconds % 60 === 0;
+            const isMinuteMark = seconds % 60 === 0;
 
             rulerHTML += `
-                <div class="timeline-ruler-mark ${isMajorMark ? 'major-mark' : ''}" style="left: ${x}px;">
-                    <div class="ruler-line ${isMajorMark ? 'major-line' : ''}"></div>
+                <div class="timeline-ruler-mark ${isMajorMark ? 'major-mark' : 'minor-mark'} ${isMinuteMark ? 'minute-mark' : ''}" 
+                     style="left: ${x}px;">
+                    <div class="ruler-line ${isMajorMark ? 'major-line' : 'minor-line'}"></div>
                     ${isMajorMark ? `
                     <div class="ruler-label">${minutes}:${remainingSeconds.toString().padStart(2, '0')}</div>
                     ` : ''}
                 </div>
             `;
+
+            // Thêm vạch phụ cho zoom cao
+            if (this.engine.zoomLevel > 150 && timeStep > 1) {
+                for (let j = 1; j < timeStep; j++) {
+                    const subX = x + (j * this.engine.PIXELS_PER_SECOND);
+                    if (subX > width) break;
+
+                    rulerHTML += `
+                        <div class="timeline-ruler-mark sub-mark" style="left: ${subX}px;">
+                            <div class="ruler-line sub-line"></div>
+                        </div>
+                    `;
+                }
+            }
         }
 
         ruler.innerHTML = rulerHTML;
@@ -609,106 +563,132 @@ export class TimelineUI {
     // ========== CLIP PROPERTIES ==========
 
     showClipProperties(clip) {
-        const clipProperties = document.getElementById('clipProperties');
-        if (!clipProperties) return;
+        console.log('Showing properties for clip:', clip);
 
-        const isAudio = clip.type === 'audio';
+        // Hiển thị thông tin clip trong properties panel
+        const propertiesContent = document.querySelector('.properties-content');
+        if (!propertiesContent) return;
 
-        clipProperties.innerHTML = `
-            <h4>⚙️ ${isAudio ? 'Audio' : 'Video'} Clip Properties: ${clip.name}</h4>
+        let propertiesHTML = `
             <div class="property-group">
-                <label>Timeline Position:</label>
-                <div class="time-inputs">
-                    <input type="number" id="editClipStart" value="${clip.timelineStart.toFixed(2)}" step="0.1" min="0" class="property-input">
-                    <span>to</span>
-                    <input type="number" id="editClipEnd" value="${clip.timelineEnd.toFixed(2)}" step="0.1" min="0" class="property-input">
+                <label>Clip Information</label>
+                <div class="property-item">
+                    <span class="prop-label">Name:</span>
+                    <span class="prop-value">${clip.name || 'Unknown'}</span>
                 </div>
-            </div>
-            <div class="property-group">
-                <label>Duration: ${this.utils.formatTime(clip.duration)}</label>
-            </div>
-            ${!isAudio ? `
-            <div class="property-group">
-                <label>Speed:</label>
-                <input type="range" id="editClipSpeed" min="0.25" max="4" step="0.25" value="${clip.speed}" class="property-slider">
-                <span id="speedValue">${clip.speed}x</span>
-            </div>
-            ` : ''}
-            <div class="property-group">
-                <label>Volume:</label>
-                <input type="range" id="editClipVolume" min="0" max="200" value="${clip.volume * 100}" class="property-slider">
-                <span id="volumeValue">${Math.round(clip.volume * 100)}%</span>
-            </div>
-            ${!isAudio ? `
-            <div class="property-group">
-                <label>Layer Controls:</label>
-                <div class="layer-controls">
-                    <button class="btn btn-sm" onclick="window.timelineEngine.moveLayer('${clip.id}', 'up')" title="Move Up">⬆️</button>
-                    <button class="btn btn-sm" onclick="window.timelineEngine.moveLayer('${clip.id}', 'down')" title="Move Down">⬇️</button>
-                    <button class="btn btn-sm" onclick="window.timelineEngine.bringToFront('${clip.id}')" title="Bring to Front">🎯</button>
-                    <button class="btn btn-sm" onclick="window.timelineEngine.sendToBack('${clip.id}')" title="Send to Back">⏮️</button>
+                <div class="property-item">
+                    <span class="prop-label">Duration:</span>
+                    <span class="prop-value">${this.utils.formatTime(clip.duration)}</span>
                 </div>
+                <div class="property-item">
+                    <span class="prop-label">Start Time:</span>
+                    <span class="prop-value">${this.utils.formatTime(clip.timelineStart)}</span>
+                </div>
+        `;
+
+        if (clip.type === 'video') {
+            propertiesHTML += `
+                <div class="property-item">
+                    <span class="prop-label">Speed:</span>
+                    <span class="prop-value">${clip.speed}x</span>
+                </div>
+                <div class="property-item">
+                    <span class="prop-label">Flipped:</span>
+                    <span class="prop-value">${clip.flip ? 'Yes' : 'No'}</span>
+                </div>
+                <div class="property-item">
+                    <span class="prop-label">Layer:</span>
+                    <span class="prop-value">${clip.zIndex || 1}</span>
+                </div>
+            `;
+        } else {
+            propertiesHTML += `
+                <div class="property-item">
+                    <span class="prop-label">Volume:</span>
+                    <span class="prop-value">${Math.round((clip.volume || 1) * 100)}%</span>
+                </div>
+            `;
+        }
+
+        propertiesHTML += `
             </div>
-            ` : ''}
             <div class="property-actions">
-                <button class="btn btn-primary" onclick="window.timelineEngine.updateClip('${clip.id}')">Update</button>
-                <button class="btn btn-warning" onclick="window.timelineEngine.splitAtPlayhead()">Split at Playhead</button>
-                <button class="btn btn-danger" onclick="window.timelineEngine.removeFromTimeline('${clip.id}')">Delete</button>
+                <button class="btn btn-secondary" onclick="window.timelineEngine.previewClip('${clip.id}')">
+                    Preview Clip
+                </button>
+                ${clip.type === 'video' ? `
+                <button class="btn btn-secondary" onclick="window.timelineEngine.toggleClipFlip('${clip.id}')">
+                    ${clip.flip ? 'Unflip' : 'Flip'} Video
+                </button>
+                ` : ''}
+                <button class="btn btn-danger" onclick="window.timelineEngine.removeFromTimeline('${clip.id}')">
+                    Delete Clip
+                </button>
             </div>
         `;
 
-        const speedSlider = document.getElementById('editClipSpeed');
-        const volumeSlider = document.getElementById('editClipVolume');
-
-        if (speedSlider) {
-            speedSlider.addEventListener('input', (e) => {
-                document.getElementById('speedValue').textContent = e.target.value + 'x';
-            });
-        }
-
-        if (volumeSlider) {
-            volumeSlider.addEventListener('input', (e) => {
-                document.getElementById('volumeValue').textContent = e.target.value + '%';
-            });
-        }
-
-        clipProperties.style.display = 'block';
+        propertiesContent.innerHTML = propertiesHTML;
     }
 
     hideClipProperties() {
-        const clipProperties = document.getElementById('clipProperties');
-        if (clipProperties) {
-            clipProperties.style.display = 'none';
-        }
+        const propertiesContent = document.querySelector('.properties-content');
+        if (!propertiesContent) return;
+
+        // Hiển thị properties mặc định khi không có clip được chọn
+        propertiesContent.innerHTML = `
+            <div class="property-group">
+                <label>Video Information</label>
+                <div class="property-item">
+                    <span class="prop-label">Duration:</span>
+                    <span class="prop-value" id="vidDuration">--:--</span>
+                </div>
+                <div class="property-item">
+                    <span class="prop-label">Resolution:</span>
+                    <span class="prop-value" id="vidResolution">--</span>
+                </div>
+                <div class="property-item">
+                    <span class="prop-label">Size:</span>
+                    <span class="prop-value" id="vidSize">--</span>
+                </div>
+            </div>
+
+            <div class="property-group">
+                <label>Export Settings</label>
+                <div class="property-item">
+                    <span class="prop-label">Format:</span>
+                    <select class="prop-select">
+                        <option>MP4</option>
+                        <option>WebM</option>
+                        <option>MOV</option>
+                    </select>
+                </div>
+                <div class="property-item">
+                    <span class="prop-label">Quality:</span>
+                    <select class="prop-select">
+                        <option>High</option>
+                        <option>Medium</option>
+                        <option>Low</option>
+                    </select>
+                </div>
+            </div>
+        `;
     }
 
     // ========== UTILITY METHODS ==========
 
     updateTimelineStats() {
-        const clipCount = document.getElementById('clipCount');
-        const totalDuration = document.getElementById('totalDuration');
+        // Implementation for updating timeline statistics
+        const totalClips = this.engine.timelineClips.length + this.engine.audioClips.length;
+        const totalDuration = this.engine.totalDuration / this.engine.PIXELS_PER_SECOND;
 
-        if (clipCount) {
-            clipCount.textContent = this.engine.timelineClips.length + this.engine.audioClips.length;
-        }
-
-        if (totalDuration) {
-            const totalSeconds = this.engine.totalDuration / this.engine.PIXELS_PER_SECOND;
-            totalDuration.textContent = this.utils.formatTime(totalSeconds);
-        }
+        console.log(`Timeline Stats: ${totalClips} clips, ${this.utils.formatTime(totalDuration)} total duration`);
     }
 
     updateTimeDisplay() {
-        const currentTimeDisplay = document.getElementById('currentTimeDisplay');
-        const totalTimeDisplay = document.getElementById('totalTimeDisplay');
-
-        if (currentTimeDisplay) {
-            currentTimeDisplay.textContent = this.utils.formatTime(this.engine.playheadPosition);
-        }
-
-        if (totalTimeDisplay) {
-            const totalSeconds = this.engine.totalDuration / this.engine.PIXELS_PER_SECOND;
-            totalTimeDisplay.textContent = this.utils.formatTime(totalSeconds);
+        // Implementation for updating time display
+        const timeDisplay = document.querySelector('.time-display');
+        if (timeDisplay) {
+            timeDisplay.textContent = this.utils.formatTime(this.engine.playheadPosition);
         }
     }
 }

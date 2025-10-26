@@ -1,5 +1,15 @@
 // TimelineUtils.js - Utility Functions
 export class TimelineUtils {
+    // THÊM PHƯƠNG THỨC generateId
+    generateId() {
+        return this.generateUniqueId('clip');
+    }
+
+    // THÊM PHƯƠNG THỨC getFileName
+    getFileName(path) {
+        return path.split('/').pop() || 'clip';
+    }
+
     formatTime(seconds) {
         if (isNaN(seconds)) return '00:00';
         const mins = Math.floor(seconds / 60);

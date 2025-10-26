@@ -3,492 +3,449 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Video Tool Pro - Advanced Video Processing</title>
-    <meta name="description" content="Professional video editing tool with GPU acceleration, timeline editing, and YouTube integration">
+    <title>Video Tool Pro - Advanced Video Editor</title>
+    <meta name="description" content="Professional video editing tool with timeline editing and YouTube integration">
     <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="timeline-styles.css">
 </head>
 <body>
-    <div class="container">
-        <div class="header">
-            <h1>🎬 Video Tool Pro</h1>
-            <p>Công cụ xử lý video chuyên nghiệp với GPU Acceleration</p>
-            <div class="system-status">
-                <div class="gpu-status" id="gpuStatus">
-                    <span class="loading"></span> Đang kiểm tra GPU...
-                </div>
-                <div class="system-info">
-                    <span id="diskSpace">💾 Disk: --</span>
-                    <span id="memoryUsage">🧠 Memory: --</span>
-                </div>
+    <div class="app-container">
+        <!-- SIDEBAR -->
+        <div class="sidebar">
+            <div class="logo">
+                <h1>🎬 Video Tool Pro</h1>
             </div>
-        </div>
 
-        <div class="tabs">
-            <button class="tab active" onclick="switchTab('download')">📥 Tải Video</button>
-            <button class="tab" onclick="switchTab('timeline')">✂️ Timeline Editor</button>
-            <button class="tab" onclick="switchTab('process')">⚙️ Xử Lý Video</button>
-            <button class="tab" onclick="switchTab('audio')">🎵 Audio Tools</button>
-            <button class="tab" onclick="switchTab('upload')">☁️ Upload YouTube</button>
-            <button class="tab" onclick="switchTab('files')">📁 Quản Lý File</button>
-        </div>
-
-        <div class="content">
-            <!-- TAB DOWNLOAD - UPDATED WITH CUSTOM FILENAME -->
-            <div id="download" class="tab-content active">
-                <div class="section">
-                    <h3>🌐 Universal Video Download</h3>
-                    <p style="color: #666; margin-bottom: 20px;">Hỗ trợ tải video từ YouTube, TikTok, Instagram, Facebook, Twitter, Vimeo và URL trực tiếp</p>
-
-                    <div class="form-group">
-                        <label>Nhập URL video (hỗ trợ mọi nền tảng):</label>
-                        <div style="display: flex; gap: 10px; margin-bottom: 10px;">
-                            <input type="text" id="universalUrlInput"
-                                   placeholder="https://youtube.com/watch?v=... hoặc https://tiktok.com/... hoặc https://example.com/video.mp4"
-                                   class="form-control" style="flex: 1;">
-                        </div>
-
-                        <div class="quick-actions" style="margin-bottom: 15px;">
-                            <button class="btn btn-secondary" onclick="pasteFromClipboard()">
-                                📋 Dán từ Clipboard
-                            </button>
-                            <button class="btn btn-secondary" onclick="addUrlInput()">
-                                ➕ Thêm URL Khác
-                            </button>
-                        </div>
-
-                        <div id="urlsList">
-                            <!-- Additional URL inputs will be added here -->
-                        </div>
+            <div class="sidebar-sections">
+                <!-- Download Section -->
+                <div class="sidebar-section">
+                    <h3>📥 Import</h3>
+                    <div class="tool-buttons">
+                        <button class="tool-btn active" data-tab="download">
+                            <span class="icon">📥</span>
+                            <span class="label">Download Video</span>
+                        </button>
+                        <button class="tool-btn" data-tab="files">
+                            <span class="icon">📁</span>
+                            <span class="label">Media Library</span>
+                        </button>
                     </div>
+                </div>
 
-                    <div class="form-group">
-                        <label>Chất lượng:</label>
-                        <select id="downloadQuality" class="form-control">
-                            <option value="best">Tốt nhất (Auto)</option>
-                            <option value="best[height<=1080]">1080p Max</option>
-                            <option value="best[height<=720]">720p Max</option>
-                            <option value="best[height<=480]">480p Max</option>
-                        </select>
-                    </div>
-
-                    <!-- NEW: Custom filename section -->
-                    <div class="form-group">
-                        <label>Tên file tùy chỉnh (không bắt buộc):</label>
-                        <input type="text" id="customFilename"
-                               placeholder="Để trống để dùng tên mặc định từ URL"
-                               class="form-control">
-                        <small style="color: #666;">Nếu không nhập, file sẽ được đặt tên tự động</small>
-                    </div>
-
-                    <div class="filename-options" style="margin-bottom: 15px;">
-                        <label style="display: block; margin-bottom: 5px;">Tùy chọn đặt tên:</label>
-                        <div style="display: flex; gap: 10px; flex-wrap: wrap;">
-                            <button type="button" class="btn btn-sm btn-secondary" onclick="generateCustomName()">
-                                🎲 Tạo tên ngẫu nhiên
-                            </button>
-                            <button type="button" class="btn btn-sm btn-secondary" onclick="useTimestampName()">
-                                ⏰ Tên theo thời gian
-                            </button>
-                            <button type="button" class="btn btn-sm btn-secondary" onclick="clearCustomName()">
-                                🗑️ Xóa tên tùy chỉnh
-                            </button>
-                        </div>
-                    </div>
-
-                    <button class="btn btn-primary" onclick="downloadVideos()">
-                        🌐 Tải Xuống Video
+                <!-- Edit Section -->
+                <div class="sidebar-section">
+                    <h3>✂️ Edit</h3>
+                    <button class="tool-btn" data-tab="render">
+                    <span class="icon">🎬</span>
+                    <span class="label">Edit Video</span>
                     </button>
-                    <div id="downloadStatus"></div>
+                    <div class="tool-buttons">
+                        <button class="tool-btn" data-tab="process">
+                            <span class="icon">⚙️</span>
+                            <span class="label">Video Processing</span>
+                        </button>
+                        <button class="tool-btn" data-tab="audio">
+                            <span class="icon">🎵</span>
+                            <span class="label">Audio Tools</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Export Section -->
+                <div class="sidebar-section">
+                    <h3>📤 Export</h3>
+                    <div class="tool-buttons">
+                        <button class="tool-btn" data-tab="upload">
+                            <span class="icon">☁️</span>
+                            <span class="label">Upload YouTube</span>
+                        </button>
+                    </div>
                 </div>
             </div>
 
-            <!-- TAB TIMELINE - UPDATED WITH SOURCE FILES -->
-            <div id="timeline" class="tab-content">
-                <div class="section">
-                    <h3>✂️ Timeline Editor (CapCut Style)</h3>
+            <div class="system-status">
+                <div class="status-item">
+                    <span class="label">💾 Disk</span>
+                    <span class="value" id="diskSpace">--</span>
+                </div>
+                <div class="status-item">
+                    <span class="label">🧠 Memory</span>
+                    <span class="value" id="memoryUsage">--</span>
+                </div>
+            </div>
+        </div>
 
+        <!-- MAIN CONTENT -->
+        <div class="main-content">
+            <!-- TOP BAR -->
+            <div class="top-bar">
+                <div class="breadcrumb">
+                    <span class="active">Video Editor</span>
+                </div>
+                <div class="top-actions">
+                    <button class="btn btn-secondary" id="exportBtn">
+                        <span class="icon">📤</span>
+                        Export Project
+                    </button>
+                </div>
+            </div>
+
+            <!-- CONTENT AREA -->
+            <div class="content-area">
+                <!-- LEFT PANEL - SOURCE FILES -->
+                <div class="left-panel">
+                    <div class="panel-header">
+                        <h3>📁 Media Files</h3>
+                        <button class="icon-btn" onclick="refreshFiles()">🔄</button>
+                    </div>
+                    <div class="files-list" id="filesList">
+                        <div class="empty-state">
+                            <div class="empty-icon">📁</div>
+                            <p>No media files</p>
+                            <small>Download videos to get started</small>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- CENTER AREA - PREVIEW & TABS -->
+                <div class="center-area">
+                    <!-- VIDEO PREVIEW -->
+                    <div class="preview-container">
+                        <div class="preview-header">
+                            <h3>👁️ Preview</h3>
+                            <div class="preview-controls">
+                                <button class="icon-btn" onclick="playPreview()">▶️</button>
+                                <button class="icon-btn" onclick="pausePreview()">⏸️</button>
+                                <button class="icon-btn" onclick="mutePreview()">🔊</button>
+                                <input type="range" id="volumeSlider" min="0" max="100" value="100" class="volume-slider" oninput="changeVolume(this.value)">
+                                <span id="volumeText">100%</span>
+                            </div>
+                        </div>
+                        <div class="video-preview">
+                            <video id="mainPreview" controls style="width: 100%; height: 100%; background: #000;">
+                                Your browser doesn't support video playback.
+                            </video>
+                        </div>
+                    </div>
+
+                    <!-- TAB CONTENT -->
+                    <div class="tabs-content">
+                        <!-- DOWNLOAD TAB -->
+                        <div class="tab-pane active" id="downloadTab">
+                            <div class="form-section">
+                                <h4>📥 Download Video from URL</h4>
+                                <div class="form-group">
+                                    <label>Video URL</label>
+                                    <input type="text" id="videoUrl"
+                                           placeholder="https://youtube.com/watch?v=..."
+                                           class="form-input">
+                                </div>
+                                <div class="form-row">
+                                    <div class="form-group">
+                                        <label>Quality</label>
+                                        <select id="quality" class="form-select">
+                                            <option value="best">Best Quality</option>
+                                            <option value="1080">1080p</option>
+                                            <option value="720">720p</option>
+                                            <option value="480">480p</option>
+                                        </select>
+                                    </div>
+                                    <div class="form-group">
+                                        <label>Format</label>
+                                        <select id="format" class="form-select">
+                                            <option value="mp4">MP4</option>
+                                            <option value="webm">WebM</option>
+                                            <option value="mov">MOV</option>
+                                        </select>
+                                    </div>
+                                </div>
+                                <div class="form-group">
+                                    <label>Custom Filename (optional)</label>
+                                    <input type="text" id="filename"
+                                           placeholder="Leave empty for auto-generated name"
+                                           class="form-input">
+                                </div>
+                                <button class="btn btn-primary full-width" onclick="downloadVideo()">
+                                    📥 Download Video
+                                </button>
+                                <div id="downloadStatus" class="status-message"></div>
+                            </div>
+                        </div>
+
+                        <div class="tab-pane" id="renderTab">
+                        <div class="form-section">
+                            <h4>🎬 Render Video</h4>
+                            <div class="form-group">
+                                <label>Output Filename</label>
+                                <input type="text" id="renderOutput" value="rendered_video.mp4" class="form-input">
+                            </div>
+                            <div class="form-group">
+                                <label>Format</label>
+                                <select id="renderFormat" class="form-select">
+                                    <option value="mp4">MP4</option>
+                                    <option value="mov">MOV</option>
+                                    <option value="avi">AVI</option>
+                                </select>
+                            </div>
+                            <div class="form-group">
+                                <label>Quality</label>
+                                <select id="renderQuality" class="form-select">
+                                    <option value="high">High</option>
+                                    <option value="medium">Medium</option>
+                                    <option value="low">Low</option>
+                                </select>
+                            </div>
+                            <button class="btn btn-primary full-width" onclick="renderVideo()">
+                                🎬 Render Video
+                            </button>
+                            <div id="renderStatus" class="status-message"></div>
+                        </div>
+                        </div>
+                        <!-- PROCESS TAB -->
+                        <div class="tab-pane" id="processTab">
+                            <div class="form-section">
+                                <h4>⚙️ Video Processing</h4>
+                                <div class="form-group">
+                                    <label>Select Video</label>
+                                    <select id="processVideo" class="form-select">
+                                        <option value="">-- Choose video --</option>
+                                    </select>
+                                </div>
+
+                                <div class="processing-options">
+                                    <div class="option-group">
+                                        <label>Speed: <span id="speedValue">1.0x</span></label>
+                                        <input type="range" id="speed" min="0.25" max="4.0" step="0.25" value="1.0" class="slider">
+                                    </div>
+                                    <div class="option-group">
+                                        <label>Volume: <span id="volumeValue">100%</span></label>
+                                        <input type="range" id="volume" min="0" max="200" value="100" class="slider">
+                                    </div>
+                                    <div class="checkbox-group">
+                                        <label><input type="checkbox" id="mirror"> Mirror Video</label>
+                                        <label><input type="checkbox" id="mute"> Mute Audio</label>
+                                        <label><input type="checkbox" id="compress"> Compress Video</label>
+                                    </div>
+                                </div>
+
+                                <div class="form-group">
+                                    <label>Output Filename</label>
+                                    <input type="text" id="processOutput" value="processed_video.mp4" class="form-input">
+                                </div>
+                                <button class="btn btn-primary full-width" onclick="processVideo()">
+                                    ⚙️ Process Video
+                                </button>
+                                <div id="processStatus" class="status-message"></div>
+                            </div>
+                        </div>
+
+                        <!-- AUDIO TAB -->
+                        <div class="tab-pane" id="audioTab">
+                            <div class="form-section">
+                                <h4>🎵 Audio Tools</h4>
+
+                                <div class="tool-section">
+                                    <h5>Extract Audio from Video</h5>
+                                    <div class="form-group">
+                                        <label>Select Video</label>
+                                        <select id="audioSource" class="form-select">
+                                            <option value="">-- Choose video --</option>
+                                        </select>
+                                    </div>
+                                    <div class="form-group">
+                                        <label>Audio Format</label>
+                                        <select id="audioFormat" class="form-select">
+                                            <option value="mp3">MP3</option>
+                                            <option value="wav">WAV</option>
+                                            <option value="m4a">M4A</option>
+                                        </select>
+                                    </div>
+                                    <button class="btn btn-secondary" onclick="extractAudio()">
+                                        🎵 Extract Audio
+                                    </button>
+                                </div>
+
+                                <div class="tool-section">
+                                    <h5>Add Audio to Video</h5>
+                                    <div class="form-group">
+                                        <label>Select Video</label>
+                                        <select id="videoForAudio" class="form-select">
+                                            <option value="">-- Choose video --</option>
+                                        </select>
+                                    </div>
+                                    <div class="form-group">
+                                        <label>Select Audio</label>
+                                        <select id="audioFiles" class="form-select">
+                                            <option value="">-- Choose audio --</option>
+                                        </select>
+                                    </div>
+                                    <button class="btn btn-secondary" onclick="addAudioToVideo()">
+                                        🎵 Add Audio to Video
+                                    </button>
+                                </div>
+                                <div id="audioStatus" class="status-message"></div>
+                            </div>
+                        </div>
+
+                        <!-- UPLOAD TAB -->
+                        <div class="tab-pane" id="uploadTab">
+                            <div class="form-section">
+                                <h4>☁️ Upload to YouTube</h4>
+                                <div class="form-group">
+                                    <label>Select Video</label>
+                                    <select id="uploadVideo" class="form-select">
+                                        <option value="">-- Choose video --</option>
+                                    </select>
+                                </div>
+                                <div class="form-group">
+                                    <label>Video Title</label>
+                                    <input type="text" id="videoTitle" placeholder="Enter video title" class="form-input">
+                                </div>
+                                <div class="form-group">
+                                    <label>Description</label>
+                                    <textarea id="videoDescription" placeholder="Enter video description" class="form-textarea" rows="3"></textarea>
+                                </div>
+                                <div class="form-group">
+                                    <label>Privacy</label>
+                                    <select id="privacy" class="form-select">
+                                        <option value="private">Private</option>
+                                        <option value="unlisted">Unlisted</option>
+                                        <option value="public">Public</option>
+                                    </select>
+                                </div>
+                                <button class="btn btn-primary full-width" onclick="uploadToYouTube()">
+                                    ☁️ Upload to YouTube
+                                </button>
+                                <div id="uploadStatus" class="status-message"></div>
+                            </div>
+                        </div>
+
+                        <!-- FILES TAB -->
+                        <div class="tab-pane" id="filesTab">
+                            <div class="form-section">
+                                <h4>📁 File Management</h4>
+                                <div class="storage-info">
+                                    <div class="storage-item">
+                                        <span class="label">Total Space:</span>
+                                        <span class="value" id="totalSpace">--</span>
+                                    </div>
+                                    <div class="storage-item">
+                                        <span class="label">Used Space:</span>
+                                        <span class="value" id="usedSpace">--</span>
+                                    </div>
+                                    <div class="storage-item">
+                                        <span class="label">Available:</span>
+                                        <span class="value" id="availableSpace">--</span>
+                                    </div>
+                                </div>
+
+                                <div class="file-actions">
+                                    <button class="btn btn-warning" onclick="cleanupFiles('downloads')">
+                                        🗑️ Clear Downloads
+                                    </button>
+                                    <button class="btn btn-warning" onclick="cleanupFiles('outputs')">
+                                        🗑️ Clear Outputs
+                                    </button>
+                                    <button class="btn btn-danger" onclick="cleanupFiles('all')">
+                                        🗑️ Clear All
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- RIGHT PANEL - PROPERTIES -->
+                <div class="right-panel">
+                    <div class="panel-header">
+                        <h3>⚙️ Properties</h3>
+                    </div>
+                    <div class="properties-content">
+                        <div class="property-group">
+                            <label>Video Information</label>
+                            <div class="property-item">
+                                <span class="prop-label">Duration:</span>
+                                <span class="prop-value" id="vidDuration">--:--</span>
+                            </div>
+                            <div class="property-item">
+                                <span class="prop-label">Resolution:</span>
+                                <span class="prop-value" id="vidResolution">--</span>
+                            </div>
+                            <div class="property-item">
+                                <span class="prop-label">Size:</span>
+                                <span class="prop-value" id="vidSize">--</span>
+                            </div>
+                        </div>
+
+                        <div class="property-group">
+                            <label>Export Settings</label>
+                            <div class="property-item">
+                                <span class="prop-label">Format:</span>
+                                <select class="prop-select">
+                                    <option>MP4</option>
+                                    <option>WebM</option>
+                                    <option>MOV</option>
+                                </select>
+                            </div>
+                            <div class="property-item">
+                                <span class="prop-label">Quality:</span>
+                                <select class="prop-select">
+                                    <option>High</option>
+                                    <option>Medium</option>
+                                    <option>Low</option>
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- TIMELINE SECTION -->
+            <div class="timeline-section">
+                <div class="timeline-header">
                     <div class="timeline-controls">
-                        <button class="btn btn-success" onclick="loadFilesForTimeline()">
-                            🔄 Tải Danh Sách File
-                        </button>
-                        <button class="btn btn-secondary" onclick="clearTimeline()">
-                            🗑️ Xóa Timeline
-                        </button>
+                        <button class="icon-btn" onclick="zoomInTimeline()">🔍+</button>
+                        <button class="icon-btn" onclick="zoomOutTimeline()">🔍-</button>
+                        <button class="icon-btn" onclick="fitTimeline()">📐</button>
+                        <button class="icon-btn" onclick="toggleSnap()">🧲</button>
+                        <button class="icon-btn" onclick="splitAtPlayhead()">✂️</button>
+                        <button class="icon-btn" onclick="clearTimeline()">🗑️</button>
+                        <button class="icon-btn" onclick="exportTimeline()">📤</button>
                     </div>
-
-                    <!-- NEW: Source Files Panel -->
-                    <div class="source-panel">
-                        <h4>📁 Source Files</h4>
-                        <div id="source-files" class="files-container">
-                            <!-- Files will be loaded here by TimelineUI.js -->
-                            <div class="source-files-empty">
-                                <p>📁 No files available</p>
-                                <p class="empty-hint">Download or process videos first</p>
-                            </div>
-                        </div>
-                    </div>
-
-                    <div class="form-group">
-                        <label>Chọn Video để Thêm vào Timeline:</label>
-                        <div style="display: flex; gap: 10px; align-items: center;">
-                            <select id="timelineVideoFile" class="form-control" style="flex: 1;">
-                                <option value="">-- Chọn video --</option>
-                            </select>
-                            <button class="btn btn-success" onclick="addClipFromTimelineDropdown()">
-                                ➕ Thêm vào Timeline
-                            </button>
-                        </div>
-                    </div>
-
-                    <div class="timeline-interface">
-                        <!-- Properties Panel -->
-                        <div class="properties-panel">
-                            <div id="clipProperties" class="clip-properties">
-                                <p style="color: #999; text-align: center; padding: 20px;">Chọn một clip trong timeline để chỉnh sửa thuộc tính</p>
-                            </div>
-                        </div>
-
-                        <!-- Timeline Workspace -->
-                        <div class="timeline-workspace">
-                            <!-- Video Preview Section -->
-                            <div class="video-preview-section">
-                                <h4 style="color: white; margin-bottom: 10px;">👁️ Video Preview</h4>
-                                <div class="video-player-wrapper">
-                                    <video id="timelinePreview" controls style="width: 100%; max-height: 300px; background: #000;">
-                                        Trình duyệt của bạn không hỗ trợ video.
-                                    </video>
-                                    <div class="preview-controls">
-                                        <button class="btn btn-sm btn-primary" onclick="playPreview()">▶️ Phát</button>
-                                        <button class="btn btn-sm btn-secondary" onclick="pausePreview()">⏸️ Dừng</button>
-                                        <button class="btn btn-sm btn-info" onclick="mutePreview()">🔇 Tắt tiếng</button>
-                                        <span style="color: white;">Âm lượng:</span>
-                                        <input type="range" id="volumeSlider" min="0" max="100" value="100" style="width: 100px;" onchange="changeVolume(this.value)">
-                                        <span id="volumeText" style="color: white; min-width: 40px;">100%</span>
-                                    </div>
-                                </div>
-                            </div>
-
-                            <!-- Timeline Controls -->
-                            <div id="timelineControlPanel" class="timeline-control-panel">
-                                <!-- Will be generated by TimelineUI.js -->
-                            </div>
-
-                            <!-- Timeline Header với ruler -->
-                            <div class="timeline-header">
-                                <div class="timeline-ruler" id="timelineRuler">
-                                    <!-- Ruler marks will be generated here -->
-                                </div>
-                            </div>
-
-                            <!-- Timeline Tracks -->
-                            <div class="timeline-container" id="timelineContainer">
-                                <div class="timeline-track" id="timelineTrack">
-                                    <!-- Timeline clips will be added here -->
-                                    <div class="timeline-empty">
-                                        <div>🎬</div>
-                                        <p>No clips in timeline</p>
-                                        <p class="timeline-empty-hint">Drag videos here or double-click files to add</p>
-                                    </div>
-                                </div>
-                                <div class="playhead" id="playhead">
-                                    <div class="playhead-line"></div>
-                                    <div class="playhead-handle"></div>
-                                    <div class="playhead-time">00:00</div>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-
-                    <!-- Export Section -->
-                    <div class="export-section">
-                        <div class="form-group">
-                            <label>Tên File Đầu Ra:</label>
-                            <input type="text" id="timelineOutput" value="timeline_output.mp4" class="form-control">
-                        </div>
-                        <button class="btn btn-primary" onclick="processTimeline()">
-                            🎬 Render Timeline
-                        </button>
-                        <div id="timelineStatus"></div>
+                    <div class="timeline-ruler" id="timelineRuler">
+                        <!-- Timeline marks will be generated here -->
                     </div>
                 </div>
-            </div>
-
-            <!-- TAB PROCESS -->
-            <div id="process" class="tab-content">
-                <div class="section">
-                    <h3>⚙️ Xử Lý Video</h3>
-
-                    <div class="form-group">
-                        <label>Chọn Video:</label>
-                        <select id="processVideoFile" class="form-control">
-                            <option value="">-- Chọn video --</option>
-                        </select>
-                    </div>
-
-                    <div class="form-group">
-                        <label>Tên File Đầu Ra:</label>
-                        <input type="text" id="processOutput" value="processed_video.mp4" class="form-control">
-                    </div>
-
-                    <div class="processing-options">
-                        <h4>🎛️ Tùy Chọn Xử Lý</h4>
-
-                        <div class="slider-container">
-                            <div class="slider-label">
-                                <span>Tốc độ:</span>
-                                <span id="speedValue">1.0</span>
-                            </div>
-                            <input type="range" id="speedSlider" min="0.5" max="2.0" step="0.1" value="1.0"
-                                   oninput="updateSliderValue('speedValue', this.value)">
+                <div class="timeline-tracks">
+                    <div class="track">
+                        <div class="track-label">Video Track<button class="icon-btn" onclick="playTimeline()">▶️</button>
+                        <button class="icon-btn" onclick="pauseTimeline()">⏸️</button>
                         </div>
-
-                        <div class="slider-container">
-                            <div class="slider-label">
-                                <span>Crop (%):</span>
-                                <span id="cropValue">0</span>
+                        <div class="track-content" id="videoTrack">
+                            <div class="empty-timeline">
+                                <p>Drag video files here to start editing</p>
                             </div>
-                            <input type="range" id="cropSlider" min="0" max="20" step="1" value="0"
-                                   oninput="updateSliderValue('cropValue', this.value + '%')">
-                        </div>
-
-                        <div class="slider-container">
-                            <div class="slider-label">
-                                <span>Độ sáng:</span>
-                                <span id="brightnessValue">1.0</span>
-                            </div>
-                            <input type="range" id="brightnessSlider" min="0.5" max="2.0" step="0.1" value="1.0"
-                                   oninput="updateSliderValue('brightnessValue', this.value)">
-                        </div>
-
-                        <div class="slider-container">
-                            <div class="slider-label">
-                                <span>Độ tương phản:</span>
-                                <span id="contrastValue">1.0</span>
-                            </div>
-                            <input type="range" id="contrastSlider" min="0.5" max="2.0" step="0.1" value="1.0"
-                                   oninput="updateSliderValue('contrastValue', this.value)">
-                        </div>
-
-                        <div class="checkbox-group">
-                            <label>
-                                <input type="checkbox" id="mirrorCheck"> Lật ngang video
-                            </label>
-                            <label>
-                                <input type="checkbox" id="borderCheck"> Thêm viền
-                            </label>
-                            <label>
-                                <input type="checkbox" id="gpuCheck" checked> Sử dụng GPU
-                            </label>
                         </div>
                     </div>
-
-                    <div class="action-buttons">
-                        <button class="btn btn-primary" onclick="processVideo()">
-                            ⚙️ Xử Lý Video
-                        </button>
-                        <button class="btn btn-success" onclick="randomizeVideo()">
-                            🎲 Xử Lý Ngẫu Nhiên
-                        </button>
-                        <button class="btn btn-info" onclick="applyAntiDetection()">
-                            🛡️ Chống Phát Hiện
-                        </button>
-                    </div>
-
-                    <div id="processStatus"></div>
-                </div>
-            </div>
-
-            <!-- TAB AUDIO -->
-            <div id="audio" class="tab-content">
-                <div class="section">
-                    <h3>🎵 Công Cụ Audio</h3>
-
-                    <div class="audio-tools">
-                        <!-- Extract Audio -->
-                        <div class="tool-section">
-                            <h4>🎵 Trích Xuất Audio từ Video</h4>
-                            <div class="form-group">
-                                <label>Chọn Video:</label>
-                                <select id="extractVideoFile" class="form-control">
-                                    <option value="">-- Chọn video --</option>
-                                </select>
-                            </div>
-                            <div class="form-group">
-                                <label>Định dạng:</label>
-                                <select id="audioFormat" class="form-control">
-                                    <option value="mp3">MP3</option>
-                                    <option value="wav">WAV</option>
-                                    <option value="m4a">M4A</option>
-                                </select>
-                            </div>
-                            <div class="form-group">
-                                <label>Tên File Đầu Ra:</label>
-                                <input type="text" id="audioOutput" value="extracted_audio.mp3" class="form-control">
-                            </div>
-                            <button class="btn btn-primary" onclick="extractAudio()">
-                                🎵 Trích Xuất Audio
-                            </button>
-                            <div id="extractStatus"></div>
-                        </div>
-
-                        <!-- Add Audio to Video -->
-                        <div class="tool-section">
-                            <h4>🎶 Thêm Audio vào Video</h4>
-                            <div class="form-group">
-                                <label>Chọn Video:</label>
-                                <select id="addAudioVideoFile" class="form-control">
-                                    <option value="">-- Chọn video --</option>
-                                </select>
-                            </div>
-                            <div class="form-group">
-                                <label>Chọn Audio:</label>
-                                <select id="addAudioFile" class="form-control">
-                                    <option value="">-- Chọn audio --</option>
-                                </select>
-                            </div>
-                            <div class="form-group">
-                                <label>Âm lượng audio:</label>
-                                <input type="range" id="audioVolumeSlider" min="0" max="200" value="100" class="form-control">
-                                <span id="audioVolumeValue">100%</span>
-                            </div>
-                            <div class="form-group">
-                                <label>Tên File Đầu Ra:</label>
-                                <input type="text" id="addAudioOutput" value="video_with_audio.mp4" class="form-control">
-                            </div>
-                            <button class="btn btn-primary" onclick="addAudioToVideo()">
-                                🎶 Thêm Audio
-                            </button>
-                            <div id="addAudioStatus"></div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-
-            <!-- TAB UPLOAD -->
-            <div id="upload" class="tab-content">
-                <div class="section">
-                    <h3>☁️ Upload YouTube</h3>
-
-                    <div class="upload-options">
-                        <!-- Single Video Upload -->
-                        <div class="upload-section">
-                            <h4>📤 Upload Video Lên YouTube</h4>
-                            <div class="form-group">
-                                <label>Chọn Video:</label>
-                                <select id="uploadVideoFile" class="form-control">
-                                    <option value="">-- Chọn video --</option>
-                                </select>
-                            </div>
-                            <div class="form-group">
-                                <label>Tiêu đề:</label>
-                                <input type="text" id="uploadTitle" placeholder="Tiêu đề video" class="form-control">
-                            </div>
-                            <div class="form-group">
-                                <label>Mô tả:</label>
-                                <textarea id="uploadDescription" placeholder="Mô tả video" class="form-control" rows="3"></textarea>
-                            </div>
-                            <div class="form-group">
-                                <label>Quyền riêng tư:</label>
-                                <select id="uploadPrivacy" class="form-control">
-                                    <option value="private">Riêng tư</option>
-                                    <option value="unlisted">Không công khai</option>
-                                    <option value="public">Công khai</option>
-                                </select>
-                            </div>
-                            <div class="form-group">
-                                <label>Thẻ (tags):</label>
-                                <input type="text" id="uploadTags" placeholder="tag1, tag2, tag3" class="form-control">
-                            </div>
-                            <button class="btn btn-primary" onclick="uploadToYoutube()">
-                                ☁️ Upload YouTube
-                            </button>
-                            <div id="uploadStatus"></div>
-                        </div>
-
-                        <!-- Full Workflow -->
-                        <div class="workflow-section">
-                            <h4>🚀 Full Workflow</h4>
-                            <div class="form-group">
-                                <label>URLs YouTube (mỗi URL một dòng):</label>
-                                <textarea id="workflowUrls" placeholder="https://youtube.com/watch?v=..." class="form-control" rows="3"></textarea>
-                            </div>
-                            <div class="form-group">
-                                <label>Tiêu đề video:</label>
-                                <input type="text" id="workflowTitle" placeholder="Tiêu đề video" class="form-control">
-                            </div>
-                            <button class="btn btn-success" onclick="runFullWorkflow()">
-                                🚀 Chạy Full Workflow
-                            </button>
-                            <div id="workflowStatus"></div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-
-            <!-- TAB FILES -->
-            <div id="files" class="tab-content">
-                <div class="section">
-                    <h3>📁 Quản Lý File</h3>
-
-                    <div class="file-management">
-                        <!-- Storage Stats -->
-                        <div class="storage-stats" id="storageStats">
-                            <!-- Stats will be loaded here -->
-                        </div>
-
-                        <!-- File Lists -->
-                        <div class="file-lists">
-                            <div class="file-list-section">
-                                <h4>📥 Downloaded Videos</h4>
-                                <div id="downloadsList" class="file-list">
-                                    <!-- Downloaded files will be listed here -->
-                                </div>
-                            </div>
-
-                            <div class="file-list-section">
-                                <h4>📤 Processed Videos</h4>
-                                <div id="outputsList" class="file-list">
-                                    <!-- Output files will be listed here -->
-                                </div>
-                            </div>
-                        </div>
-
-                        <!-- Cleanup Actions -->
-                        <div class="cleanup-actions">
-                            <h4>🗑️ Dọn Dẹp</h4>
-                            <div class="action-buttons">
-                                <button class="btn btn-warning" onclick="cleanupFiles('downloads')">
-                                    🗑️ Xóa Downloads
-                                </button>
-                                <button class="btn btn-warning" onclick="cleanupFiles('outputs')">
-                                    🗑️ Xóa Outputs
-                                </button>
-                                <button class="btn btn-danger" onclick="cleanupFiles('all')">
-                                    🗑️ Xóa Tất Cả
-                                </button>
-                                <button class="btn btn-secondary" onclick="loadFiles()">
-                                    🔄 Làm Mới
-                                </button>
+                    <div class="track">
+                        <div class="track-label">Audio Track</div>
+                        <div class="track-content" id="audioTrack">
+                            <div class="empty-timeline">
+                                <p>Drag audio files here</p>
                             </div>
                         </div>
                     </div>
                 </div>
-            </div>
-
-            <!-- LOG SECTION -->
-            <div class="section log-section">
-                <h3>📊 Log & System Status</h3>
-                <div class="log-controls">
-                    <button class="btn btn-sm" onclick="clearLogs()">🗑️ Xóa Log</button>
-                    <button class="btn btn-sm" onclick="exportLogs()">📤 Export Log</button>
-                    <span class="log-count">Messages: <span id="logCount">0</span></span>
+                <div class="playhead" id="playhead">
+                    <div class="playhead-line"></div>
+                    <div class="playhead-handle"></div>
+                    <div class="playhead-time">00:00</div>
                 </div>
-                <div id="log-output" class="log-output"></div>
             </div>
         </div>
     </div>
 
-    <!-- JavaScript Modules -->
+    <!-- JavaScript -->
     <script type="module" src="api_service.js"></script>
     <script type="module" src="TimelineEngine.js"></script>
     <script type="module" src="TimelineUI.js"></script>
@@ -499,86 +456,5 @@
     <script type="module" src="TimelineUtils.js"></script>
     <script type="module" src="ui_handlers.js"></script>
     <script type="module" src="init.js"></script>
-
-    <!-- Loading Script -->
-    <script>
-        // Show loading state
-        document.addEventListener('DOMContentLoaded', function() {
-            const logOutput = document.getElementById('log-output');
-            if (logOutput) {
-                logOutput.innerHTML = `
-                    <p style="color: #3498db; border-left: 3px solid #3498db;">
-                        <span style="color: #888;">[${new Date().toLocaleTimeString()}]</span>
-                        🔧 Đang khởi tạo Video Tool Pro...
-                    </p>
-                `;
-            }
-        });
-
-        // Global functions for custom filename
-        window.generateCustomName = function() {
-            const adjectives = ['video', 'clip', 'media', 'content', 'footage', 'recording'];
-            const nouns = ['awesome', 'amazing', 'great', 'cool', 'fantastic', 'epic'];
-            const randomAdj = adjectives[Math.floor(Math.random() * adjectives.length)];
-            const randomNoun = nouns[Math.floor(Math.random() * nouns.length)];
-            const randomNum = Math.floor(Math.random() * 1000);
-
-            const customName = `${randomAdj}_${randomNoun}_${randomNum}.mp4`;
-            document.getElementById('customFilename').value = customName;
-            console.log(`🎲 Đã tạo tên file: ${customName}`);
-        };
-
-        window.useTimestampName = function() {
-            const now = new Date();
-            const timestamp = now.toISOString().replace(/[:.]/g, '-').split('.')[0];
-            const timestampName = `video_${timestamp}.mp4`;
-            document.getElementById('customFilename').value = timestampName;
-            console.log(`⏰ Đã tạo tên file theo thời gian: ${timestampName}`);
-        };
-
-        window.clearCustomName = function() {
-            document.getElementById('customFilename').value = '';
-            console.log('🗑️ Đã xóa tên file tùy chỉnh');
-        };
-
-        // Preview control functions
-        window.playPreview = function() {
-            const preview = document.getElementById('timelinePreview');
-            if (preview) preview.play();
-        };
-
-        window.pausePreview = function() {
-            const preview = document.getElementById('timelinePreview');
-            if (preview) preview.pause();
-        };
-
-        window.mutePreview = function() {
-            const preview = document.getElementById('timelinePreview');
-            if (preview) preview.muted = !preview.muted;
-        };
-
-        window.changeVolume = function(value) {
-            const preview = document.getElementById('timelinePreview');
-            const volumeText = document.getElementById('volumeText');
-            if (preview) preview.volume = value / 100;
-            if (volumeText) volumeText.textContent = value + '%';
-        };
-
-        // Fallback functions
-        window.addUrlInput = function() {
-            console.log('➕ Thêm URL feature');
-            alert('Tính năng thêm URL đang được phát triển');
-        };
-
-        window.runFullWorkflow = function() {
-            console.log('🚀 Full workflow feature');
-            alert('Tính năng Full Workflow đang được phát triển');
-        };
-
-        window.exportLogs = function() {
-            console.log('📤 Export logs feature');
-            alert('Tính năng Export Logs đang được phát triển');
-        };
-    </script>
 </body>
 </html>

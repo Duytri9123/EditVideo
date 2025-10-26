@@ -114,6 +114,13 @@ export class TimelinePlayback {
             previewVideo.currentTime = Math.max(0, Math.min(timeInClip, clip.duration));
             previewVideo.volume = clip.volume * this.engine.volume;
 
+            // Apply flip if needed
+            if (clip.flip) {
+                previewVideo.style.transform = 'scaleX(-1)';
+            } else {
+                previewVideo.style.transform = 'scaleX(1)';
+            }
+
             if (this.engine.isPlaying) {
                 const playPromise = previewVideo.play();
                 if (playPromise !== undefined) {
@@ -160,16 +167,6 @@ export class TimelinePlayback {
                 resolve(false);
             }, 5000);
         });
-    }
-
-    previewClip(clipId) {
-        const clip = this.engine.timelineClips.find(c => c.id === clipId);
-        if (!clip) return;
-
-        this.stopPlayback();
-        this.engine.playheadPosition = clip.timelineStart;
-        this.engine.ui.updatePlayhead();
-        this.updateVideoPreview();
     }
 
     handleTimelineClick(e) {

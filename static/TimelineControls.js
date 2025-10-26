@@ -1,4 +1,4 @@
-// TimelineControls.js - Timeline Control Management
+// TimelineControls.js - Timeline Control Management với Flip
 export class TimelineControls {
     constructor(engine) {
         this.engine = engine;
@@ -9,6 +9,7 @@ export class TimelineControls {
         this.engine.PIXELS_PER_SECOND = (80 * this.engine.zoomLevel) / 100;
         this.engine.calculateTotalDuration();
         this.engine.updateTimelineUI();
+        this.engine.ui.generateTimelineRuler(); // THÊM DÒNG NÀY
         this.engine.showInfo(`🔍 Zoom: ${this.engine.zoomLevel}%`);
     }
 
@@ -17,6 +18,7 @@ export class TimelineControls {
         this.engine.PIXELS_PER_SECOND = (80 * this.engine.zoomLevel) / 100;
         this.engine.calculateTotalDuration();
         this.engine.updateTimelineUI();
+        this.engine.ui.generateTimelineRuler(); // THÊM DÒNG NÀY
         this.engine.showInfo(`🔍 Zoom: ${this.engine.zoomLevel}%`);
     }
 
@@ -120,6 +122,18 @@ export class TimelineControls {
         this.engine.showSuccess('📤 Timeline project exported successfully');
     }
 
+    // NEW: Flip video clip
+    toggleClipFlip(clipId) {
+        const clip = this.engine.timelineClips.find(c => c.id === clipId);
+        if (clip) {
+            clip.flip = !clip.flip;
+            this.engine.updateTimelineUI();
+            this.engine.selectClip(clipId);
+            this.engine.showInfo(`Video ${clip.flip ? 'flipped' : 'unflipped'}`);
+        }
+    }
+
+    // Các phương thức khác giữ nguyên...
     moveLayer(clipId, direction) {
         const clip = this.engine.timelineClips.find(c => c.id === clipId);
         if (!clip) return;
@@ -188,41 +202,85 @@ export class TimelineControls {
         this.engine.showSuccess('⏮️ Sent clip to back');
     }
 
-    updateClip(clipId) {
+    moveClipTime(clipId, direction) {
         const clip = this.engine.timelineClips.find(c => c.id === clipId) ||
                     this.engine.audioClips.find(c => c.id === clipId);
         if (!clip) return;
 
-        const startInput = document.getElementById('editClipStart');
-        const endInput = document.getElementById('editClipEnd');
-        const speedInput = document.getElementById('editClipSpeed');
-        const volumeInput = document.getElementById('editClipVolume');
+        const shiftAmount = 1; // 1 second
+        const pixelShift = shiftAmount * this.engine.PIXELS_PER_SECOND;
 
-        if (startInput && endInput) {
-            const newStart = parseFloat(startInput.value);
-            const newEnd = parseFloat(endInput.value);
-
-            if (newEnd <= newStart) {
-                this.engine.showWarning('⚠️ End time must be after start time');
-                return;
-            }
-
-            clip.timelineStart = newStart;
-            clip.timelineEnd = newEnd;
-            clip.duration = newEnd - newStart;
-            clip.position.x = newStart * this.engine.PIXELS_PER_SECOND;
-        }
-
-        if (speedInput && clip.type !== 'audio') {
-            clip.speed = parseFloat(speedInput.value);
-        }
-
-        if (volumeInput) {
-            clip.volume = parseInt(volumeInput.value) / 100;
+        if (direction === 'left') {
+            clip.timelineStart = Math.max(0, clip.timelineStart - shiftAmount);
+            clip.timelineEnd = clip.timelineStart + clip.duration;
+            clip.position.x = Math.max(0, clip.position.x - pixelShift);
+        } else if (direction === 'right') {
+            clip.timelineStart += shiftAmount;
+            clip.timelineEnd = clip.timelineStart + clip.duration;
+            clip.position.x += pixelShift;
         }
 
         this.engine.calculateTotalDuration();
         this.engine.updateTimelineUI();
-        this.engine.showSuccess('✅ Clip updated successfully');
+        this.engine.selectClip(clipId);
+        this.engine.showInfo(`Moved clip ${direction}`);
+    }
+
+    playPauseClip(clipId) {
+        const clip = this.engine.timelineClips.find(c => c.id === clipId) ||
+                    this.engine.audioClips.find(c => c.id === clipId);
+        if (!clip) return;
+
+        if (this.engine.currentPreviewClip === clipId && this.engine.isPreviewing) {
+            this.engine.stopPreview();
+        } else {
+            this.engine.previewClip(clipId);
+        }
+    }
+
+    jumpToClip(clipId) {
+        const clip = this.engine.timelineClips.find(c => c.id === clipId) ||
+                    this.engine.audioClips.find(c => c.id === clipId);
+        if (!clip) return;
+
+        this.engine.playheadPosition = clip.timelineStart;
+        this.engine.ui.updatePlayhead();
+        this.engine.playback.updateVideoPreview();
+        this.engine.showInfo(`Jumped to clip: ${clip.name}`);
+    }
+
+    deleteClip(clipId) {
+        const clip = this.engine.timelineClips.find(c => c.id === clipId) ||
+                    this.engine.audioClips.find(c => c.id === clipId);
+        if (!clip) return;
+
+        if (confirm(`Are you sure you want to delete "${clip.name}"?`)) {
+            this.engine.removeFromTimeline(clipId);
+        }
+    }
+
+    adjustClipSpeed(clipId, speedChange) {
+        const clip = this.engine.timelineClips.find(c => c.id === clipId);
+        if (!clip || clip.type === 'audio') return;
+
+        const newSpeed = Math.max(0.25, Math.min(4, clip.speed + speedChange));
+        clip.speed = newSpeed;
+
+        this.engine.updateTimelineUI();
+        this.engine.selectClip(clipId);
+        this.engine.showInfo(`Speed: ${newSpeed}x`);
+    }
+
+    adjustClipVolume(clipId, volumeChange) {
+        const clip = this.engine.timelineClips.find(c => c.id === clipId) ||
+                    this.engine.audioClips.find(c => c.id === clipId);
+        if (!clip) return;
+
+        const newVolume = Math.max(0, Math.min(2, clip.volume + volumeChange));
+        clip.volume = newVolume;
+
+        this.engine.updateTimelineUI();
+        this.engine.selectClip(clipId);
+        this.engine.showInfo(`Volume: ${Math.round(newVolume * 100)}%`);
     }
 }

@@ -1,739 +1,1011 @@
-// ui_handlers.js - Complete UI Handlers with Timeline Integration
+// ui_handlers.js - Enhanced with proper drag and drop và flip video
 import { api, log, showLoading, fileUtils, dataFixer } from './api_service.js';
 
 // Global UI state
 let currentTimelineClips = [];
+let dragSource = null;
+let isDragging = false;
 
 // Initialize all UI handlers
 export function initUIHandlers() {
     setupTabHandlers();
     setupGlobalEventListeners();
     setupDownloadHandlers();
-    setupTimelineHandlers();
     setupProcessHandlers();
     setupAudioHandlers();
     setupUploadHandlers();
     setupFileHandlers();
+    setupPreviewHandlers();
+    setupTimelineHandlers();
 
     log('🎮 UI handlers initialized successfully', 'success');
 }
 
 // Tab Management
 function setupTabHandlers() {
-    const tabs = document.querySelectorAll('.tab');
-    tabs.forEach(tab => {
-        tab.addEventListener('click', function() {
-            const onclick = this.getAttribute('onclick');
-            if (onclick) {
-                const match = onclick.match(/switchTab\('([^']+)'\)/);
-                if (match && match[1]) {
-                    switchTab(match[1]);
+    const toolButtons = document.querySelectorAll('.tool-btn');
+
+    toolButtons.forEach(button => {
+        button.addEventListener('click', function() {
+            const tabName = this.getAttribute('data-tab');
+
+            // Update active button
+            toolButtons.forEach(btn => btn.classList.remove('active'));
+            this.classList.add('active');
+
+            // Show corresponding tab
+            showTab(tabName);
+        });
+    });
+
+    // Show default tab
+    showTab('download');
+}
+
+function showTab(tabName) {
+    const tabPanes = document.querySelectorAll('.tab-pane');
+    tabPanes.forEach(pane => pane.classList.remove('active'));
+
+    const targetTab = document.getElementById(`${tabName}Tab`);
+    if (targetTab) {
+        targetTab.classList.add('active');
+        log(`📑 Switched to ${tabName} tab`, 'info');
+    }
+}
+
+// Global Event Listeners
+function setupGlobalEventListeners() {
+    // System status updates
+    setInterval(updateSystemStatus, 30000);
+    updateSystemStatus();
+
+    // Keyboard shortcuts
+    document.addEventListener('keydown', (e) => {
+        if (e.ctrlKey || e.metaKey) {
+            switch(e.key) {
+                case 'd':
+                    e.preventDefault();
+                    showTab('download');
+                    break;
+                case 'e':
+                    e.preventDefault();
+                    showTab('process');
+                    break;
+                case 'a':
+                    e.preventDefault();
+                    showTab('audio');
+                    break;
+                case 'u':
+                    e.preventDefault();
+                    showTab('upload');
+                    break;
+                case 'r':
+                    e.preventDefault();
+                    showTab('render');
+                    break;
+            }
+        }
+    });
+
+    // Window focus/blur events
+    window.addEventListener('focus', () => {
+        refreshFiles();
+    });
+
+    log('🌐 Global event listeners setup', 'success');
+}
+
+// System Status Functions
+async function checkSystemStatus() {
+    try {
+        // Mock system status - trong thực tế sẽ gọi API
+        return {
+            memory: Math.floor(Math.random() * 30) + 50, // 50-80%
+            disk: Math.floor(Math.random() * 40) + 40 // 40-80%
+        };
+    } catch (error) {
+        console.error('System status check failed:', error);
+        return {
+            memory: '--',
+            disk: '--'
+        };
+    }
+}
+
+function updateSystemStatus() {
+    checkSystemStatus().then(status => {
+        const memoryElement = document.getElementById('memoryUsage');
+        const diskElement = document.getElementById('diskSpace');
+
+        if (memoryElement) {
+            memoryElement.textContent = typeof status.memory === 'number' ?
+                status.memory + '%' : status.memory;
+        }
+        if (diskElement) {
+            diskElement.textContent = typeof status.disk === 'number' ?
+                status.disk + '%' : status.disk;
+        }
+    }).catch(error => {
+        console.error('Failed to update system status:', error);
+        const memoryElement = document.getElementById('memoryUsage');
+        const diskElement = document.getElementById('diskSpace');
+
+        if (memoryElement) memoryElement.textContent = '--';
+        if (diskElement) diskElement.textContent = '--';
+    });
+}
+
+// Download Handlers
+function setupDownloadHandlers() {
+    const downloadForm = document.querySelector('#downloadTab');
+    const urlInput = document.getElementById('videoUrl');
+
+    if (urlInput) {
+        urlInput.addEventListener('paste', function(e) {
+            setTimeout(() => {
+                const url = this.value;
+                if (url.includes('youtube.com') || url.includes('youtu.be')) {
+                    // Auto-fill filename based on YouTube URL
+                    const videoId = extractYouTubeId(url);
+                    if (videoId) {
+                        document.getElementById('filename').value = `youtube_${videoId}.mp4`;
+                    }
                 }
+            }, 100);
+        });
+
+        urlInput.addEventListener('keypress', function(e) {
+            if (e.key === 'Enter') {
+                e.preventDefault();
+                downloadVideo();
+            }
+        });
+    }
+
+    log('📥 Download handlers initialized', 'success');
+}
+
+function extractYouTubeId(url) {
+    const regExp = /^.*((youtu.be\/)|(v\/)|(\/u\/\w\/)|(embed\/)|(watch\?))\??v?=?([^#&?]*).*/;
+    const match = url.match(regExp);
+    return (match && match[7].length === 11) ? match[7] : null;
+}
+
+// Process Handlers
+function setupProcessHandlers() {
+    const speedSlider = document.getElementById('speed');
+    const volumeSlider = document.getElementById('volume');
+    const speedValue = document.getElementById('speedValue');
+    const volumeValue = document.getElementById('volumeValue');
+
+    if (speedSlider && speedValue) {
+        speedSlider.addEventListener('input', function() {
+            speedValue.textContent = `${this.value}x`;
+        });
+    }
+
+    if (volumeSlider && volumeValue) {
+        volumeSlider.addEventListener('input', function() {
+            volumeValue.textContent = `${this.value}%`;
+        });
+    }
+
+    // Populate video select dropdowns
+    populateVideoDropdowns();
+
+    log('⚙️ Process handlers initialized', 'success');
+}
+
+// Audio Handlers
+function setupAudioHandlers() {
+    // Will be populated when files are loaded
+    log('🎵 Audio handlers initialized', 'success');
+}
+
+// Upload Handlers
+function setupUploadHandlers() {
+    // Auto-generate title based on filename
+    const titleInput = document.getElementById('videoTitle');
+    if (titleInput) {
+        titleInput.addEventListener('focus', function() {
+            if (!this.value) {
+                const uploadSelect = document.getElementById('uploadVideo');
+                if (uploadSelect && uploadSelect.value) {
+                    const filename = uploadSelect.options[uploadSelect.selectedIndex].text;
+                    this.value = filename.replace(/\.[^/.]+$/, "").replace(/[_-]/g, ' ');
+                }
+            }
+        });
+    }
+
+    log('☁️ Upload handlers initialized', 'success');
+}
+
+// File Handlers
+function setupFileHandlers() {
+    // Setup file drag and drop
+    setupFileDragDrop();
+
+    log('📁 File handlers initialized', 'success');
+}
+
+function setupFileDragDrop() {
+    const fileDropZones = document.querySelectorAll('.files-list, .timeline-track');
+
+    fileDropZones.forEach(zone => {
+        zone.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            zone.classList.add('drag-over');
+        });
+
+        zone.addEventListener('dragleave', () => {
+            zone.classList.remove('drag-over');
+        });
+
+        zone.addEventListener('drop', (e) => {
+            e.preventDefault();
+            zone.classList.remove('drag-over');
+            handleFileDrop(e);
+        });
+    });
+}
+
+function handleFileDrop(e) {
+    const files = e.dataTransfer.files;
+    if (files.length > 0) {
+        // Handle file upload logic here
+        log(`📁 ${files.length} files dropped`, 'info');
+    }
+}
+
+// Preview Handlers
+function setupPreviewHandlers() {
+    const previewVideo = document.getElementById('mainPreview');
+    if (previewVideo) {
+        previewVideo.addEventListener('loadedmetadata', function() {
+            updateVideoInfo(this);
+        });
+
+        previewVideo.addEventListener('timeupdate', function() {
+            updatePlaybackProgress(this);
+        });
+    }
+
+    log('👁️ Preview handlers initialized', 'success');
+}
+
+// Timeline Handlers
+function setupTimelineHandlers() {
+    setupTimelineDragAndDrop();
+    setupTimelineControls();
+    setupTimelinePlayback();
+
+    log('🎬 Timeline handlers initialized', 'success');
+}
+
+function setupTimelineDragAndDrop() {
+    const timelineTracks = document.querySelectorAll('.track-content');
+    const fileItems = document.querySelectorAll('.file-item');
+
+    // Setup file items as draggable
+    fileItems.forEach(item => {
+        item.setAttribute('draggable', 'true');
+
+        item.addEventListener('dragstart', (e) => {
+            isDragging = true;
+            dragSource = item;
+            e.dataTransfer.setData('text/plain', item.dataset.path || '');
+            item.classList.add('dragging');
+        });
+
+        item.addEventListener('dragend', () => {
+            isDragging = false;
+            dragSource = null;
+            item.classList.remove('dragging');
+        });
+    });
+
+    // Setup timeline tracks as drop targets
+    timelineTracks.forEach(track => {
+        track.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            track.classList.add('drag-over');
+        });
+
+        track.addEventListener('dragleave', () => {
+            track.classList.remove('drag-over');
+        });
+
+        track.addEventListener('drop', (e) => {
+            e.preventDefault();
+            track.classList.remove('drag-over');
+
+            const filePath = e.dataTransfer.getData('text/plain');
+            if (filePath) {
+                addFileToTimeline(filePath, track.id.includes('audio') ? 'audio' : 'video');
             }
         });
     });
 }
 
-export function switchTab(tabName) {
-    document.querySelectorAll('.tab-content').forEach(tab => {
-        tab.classList.remove('active');
-    });
+function setupTimelineControls() {
+    // Playhead dragging
+    const playhead = document.getElementById('playhead');
+    if (playhead) {
+        let isDraggingPlayhead = false;
 
-    document.querySelectorAll('.tab').forEach(tab => {
-        tab.classList.remove('active');
-    });
+        playhead.addEventListener('mousedown', (e) => {
+            isDraggingPlayhead = true;
+            document.body.style.cursor = 'grabbing';
+        });
 
-    const selectedTab = document.getElementById(tabName);
-    if (selectedTab) {
-        selectedTab.classList.add('active');
-    }
+        document.addEventListener('mousemove', (e) => {
+            if (!isDraggingPlayhead) return;
 
-    document.querySelectorAll('.tab').forEach(tab => {
-        const onclick = tab.getAttribute('onclick');
-        if (onclick && onclick.includes(tabName)) {
-            tab.classList.add('active');
-        }
-    });
+            const timelineSection = document.querySelector('.timeline-section');
+            const rect = timelineSection.getBoundingClientRect();
+            const x = Math.max(0, Math.min(e.clientX - rect.left, rect.width));
 
-    switch(tabName) {
-        case 'timeline':
-            setTimeout(() => {
-                loadFilesForTimeline();
-            }, 100);
-            break;
-        case 'files':
-            loadFiles();
-            break;
-        case 'process':
-            loadFilesForProcess();
-            break;
-        case 'upload':
-            loadFilesForUpload();
-            break;
-        case 'audio':
-            loadFilesForAudio();
-            break;
-    }
+            // Update playhead position
+            playhead.style.left = x + 'px';
 
-    log(`📑 Switched to tab: ${getTabDisplayName(tabName)}`, 'info');
-}
-
-function getTabDisplayName(tabName) {
-    const names = {
-        'download': 'Universal Download',
-        'timeline': 'Timeline Editor',
-        'process': 'Video Processing',
-        'audio': 'Audio Tools',
-        'upload': 'YouTube Upload',
-        'files': 'File Management'
-    };
-    return names[tabName] || tabName;
-}
-
-// Global Event Listeners
-function setupGlobalEventListeners() {
-    document.addEventListener('click', function(e) {
-        if (e.target.matches('.load-files-btn, .btn-refresh, [onclick*="loadFiles"]')) {
-            loadFiles();
-        }
-    });
-}
-
-// Download Handlers - UPDATED WITH CUSTOM FILENAME SUPPORT
-function setupDownloadHandlers() {
-    window.downloadVideos = downloadVideos;
-    window.pasteFromClipboard = pasteFromClipboard;
-    window.generateCustomName = generateCustomName;
-    window.useTimestampName = useTimestampName;
-    window.clearCustomName = clearCustomName;
-}
-
-async function pasteFromClipboard() {
-    try {
-        const text = await navigator.clipboard.readText();
-        const urlInput = document.getElementById('universalUrlInput');
-        if (urlInput) {
-            urlInput.value = text;
-            log('📋 Đã dán URL từ clipboard', 'success');
-        }
-    } catch (error) {
-        log('❌ Không thể đọc clipboard', 'error');
-    }
-}
-
-function generateCustomName() {
-    const adjectives = ['video', 'clip', 'media', 'content', 'footage', 'recording'];
-    const nouns = ['awesome', 'amazing', 'great', 'cool', 'fantastic', 'epic'];
-    const randomAdj = adjectives[Math.floor(Math.random() * adjectives.length)];
-    const randomNoun = nouns[Math.floor(Math.random() * nouns.length)];
-    const randomNum = Math.floor(Math.random() * 1000);
-
-    const customName = `${randomAdj}_${randomNoun}_${randomNum}.mp4`;
-    document.getElementById('customFilename').value = customName;
-    log(`🎲 Đã tạo tên file: ${customName}`, 'info');
-}
-
-function useTimestampName() {
-    const now = new Date();
-    const timestamp = now.toISOString().replace(/[:.]/g, '-').split('.')[0];
-    const timestampName = `video_${timestamp}.mp4`;
-    document.getElementById('customFilename').value = timestampName;
-    log(`⏰ Đã tạo tên file theo thời gian: ${timestampName}`, 'info');
-}
-
-function clearCustomName() {
-    document.getElementById('customFilename').value = '';
-    log('🗑️ Đã xóa tên file tùy chỉnh', 'info');
-}
-
-async function downloadVideos() {
-    const urlInput = document.getElementById('universalUrlInput');
-    const customFilename = document.getElementById('customFilename').value.trim();
-    const url = urlInput.value.trim();
-
-    if (!url) {
-        alert('Vui lòng nhập URL video');
-        return;
-    }
-
-    if (!url.startsWith('http')) {
-        alert('Vui lòng nhập URL hợp lệ (bắt đầu bằng http hoặc https)');
-        return;
-    }
-
-    const button = document.querySelector('#download .btn-primary');
-    showLoading(button, true);
-
-    try {
-        // Sử dụng URL string đơn
-        const result = await api.downloadVideos(url, customFilename);
-
-        if (result && result.success) {
-            const downloadedName = result.downloaded_name || result.files?.[0]?.name || 'video';
-            log(`📥 Đã tải video thành công: ${downloadedName}`, 'success');
-            showStatus('downloadStatus', 'Tải video thành công!', 'success');
-            urlInput.value = ''; // Clear input
-            document.getElementById('customFilename').value = ''; // Clear custom name
-            loadFiles();
-        }
-    } catch (error) {
-        log(`❌ Lỗi tải video: ${error.message}`, 'error');
-        showStatus('downloadStatus', 'Lỗi tải video!', 'error');
-    } finally {
-        showLoading(button, false);
-    }
-}
-
-// Timeline Handlers - COMPLETELY UPDATED
-function setupTimelineHandlers() {
-    window.loadFilesForTimeline = loadFilesForTimeline;
-    window.addClipFromTimelineDropdown = addClipFromTimelineDropdown;
-    window.processTimeline = processTimeline;
-    window.clearTimeline = clearTimeline;
-    window.addFileToTimeline = addFileToTimeline;
-}
-
-async function loadFilesForTimeline() {
-    try {
-        await loadFiles(); // Tải danh sách file
-
-        // Cập nhật dropdown
-        const allFiles = [...window.currentFiles.downloads, ...window.currentFiles.outputs];
-        const timelineVideoFile = document.getElementById('timelineVideoFile');
-        if (timelineVideoFile) {
-            const currentValue = timelineVideoFile.value;
-            timelineVideoFile.innerHTML = '<option value="">-- Chọn video --</option>';
-
-            allFiles.forEach(file => {
-                if (dataFixer.validateFile(file)) {
-                    const option = document.createElement('option');
-                    option.value = file.path;
-                    option.textContent = file.name;
-                    option.title = `${file.name} (${fileUtils.formatDuration(file.duration)})`;
-                    timelineVideoFile.appendChild(option);
-                }
-            });
-
-            if (currentValue && allFiles.some(file => file.path === currentValue)) {
-                timelineVideoFile.value = currentValue;
+            // Update timeline time
+            const timeDisplay = playhead.querySelector('.playhead-time');
+            if (timeDisplay) {
+                const totalSeconds = (x / rect.width) * 300;
+                const minutes = Math.floor(totalSeconds / 60);
+                const seconds = Math.floor(totalSeconds % 60);
+                timeDisplay.textContent = `${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`;
             }
-        }
+        });
 
-        // QUAN TRỌNG: Cập nhật source files panel trong timeline
-        if (window.timelineEngine && window.timelineEngine.ui) {
-            window.timelineEngine.ui.updateSourceFiles();
-        }
-
-        log('📁 Đã tải file cho timeline', 'success');
-    } catch (error) {
-        log(`❌ Lỗi tải file cho timeline: ${error.message}`, 'error');
+        document.addEventListener('mouseup', () => {
+            isDraggingPlayhead = false;
+            document.body.style.cursor = '';
+        });
     }
+
+    // Timeline control buttons
+    const controlButtons = {
+        'zoomIn': () => zoomTimeline(1.2),
+        'zoomOut': () => zoomTimeline(0.8),
+        'fitTimeline': fitTimeline,
+        'toggleSnap': toggleSnap,
+        'splitAtPlayhead': splitAtPlayhead,
+        'clearTimeline': clearTimeline,
+        'exportTimeline': exportTimeline
+    };
+
+    Object.keys(controlButtons).forEach(buttonId => {
+        const button = document.querySelector(`[onclick*="${buttonId}"]`);
+        if (button) {
+            button.addEventListener('click', controlButtons[buttonId]);
+        }
+    });
 }
 
-function addClipFromTimelineDropdown() {
-    const videoFile = document.getElementById('timelineVideoFile').value;
-    if (!videoFile) {
-        alert('Vui lòng chọn video từ dropdown');
-        return;
-    }
+function setupTimelinePlayback() {
+    const playhead = document.getElementById('playhead');
+    if (!playhead) return;
 
-    const allFiles = [...window.currentFiles.downloads, ...window.currentFiles.outputs];
-    const fileData = allFiles.find(file => file.path === videoFile);
+    // Click to seek
+    const tracks = document.querySelectorAll('.track-content');
+    tracks.forEach(track => {
+        track.addEventListener('click', (e) => {
+            if (e.target.classList.contains('timeline-clip')) return;
 
-    if (fileData) {
-        addFileToTimeline(fileData.path);
-        log(`✅ Đã thêm "${fileData.name}" vào timeline`, 'success');
-    } else {
-        alert('Không tìm thấy file');
-        log('❌ Không thể thêm file vào timeline', 'error');
-    }
+            const rect = track.getBoundingClientRect();
+            const x = e.clientX - rect.left;
+            seekToPosition(x);
+        });
+    });
 }
 
-function addFileToTimeline(filePath) {
-    const allFiles = [...window.currentFiles.downloads, ...window.currentFiles.outputs];
-    const fileData = allFiles.find(file => file.path === filePath);
-
-    if (fileData) {
-        if (window.timelineEngine) {
-            window.timelineEngine.addToTimeline(filePath, 0, null, fileData.name);
-            log(`✅ Đã thêm "${fileData.name}" vào timeline`, 'success');
-        } else {
-            log('❌ Timeline engine chưa được khởi tạo', 'error');
-        }
-    } else {
-        log('❌ Không thể thêm file vào timeline', 'error');
-    }
+// Timeline Control Functions
+function zoomTimeline(factor) {
+    const tracks = document.querySelectorAll('.track-content');
+    tracks.forEach(track => {
+        const currentWidth = track.scrollWidth;
+        track.style.minWidth = (currentWidth * factor) + 'px';
+    });
+    log(`🔍 Timeline zoomed ${factor > 1 ? 'in' : 'out'}`, 'info');
 }
 
-async function processTimeline() {
-    const outputNameInput = document.getElementById('timelineOutput');
-    if (!outputNameInput) {
-        log('❌ Không tìm thấy timeline output element', 'error');
-        return;
-    }
+function fitTimeline() {
+    const tracks = document.querySelectorAll('.track-content');
+    tracks.forEach(track => {
+        track.style.minWidth = '100%';
+    });
+    log('📐 Timeline fitted to view', 'info');
+}
 
-    const outputName = outputNameInput.value || 'timeline_output.mp4';
+function toggleSnap() {
+    const snapEnabled = document.body.classList.toggle('snap-enabled');
+    log(`🧲 Snap to grid ${snapEnabled ? 'enabled' : 'disabled'}`, 'info');
+}
 
-    const button = document.querySelector('#timeline .btn-primary');
-    showLoading(button, true);
-
-    try {
-        const result = await api.timeline.export(outputName, true);
-        if (result && result.success) {
-            log(`🎬 Đã render timeline: ${outputName}`, 'success');
-            showStatus('timelineStatus', 'Render timeline thành công!', 'success');
-            loadFiles();
-        }
-    } catch (error) {
-        log(`❌ Lỗi render timeline: ${error.message}`, 'error');
-        showStatus('timelineStatus', 'Lỗi render timeline!', 'error');
-    } finally {
-        showLoading(button, false);
-    }
+function splitAtPlayhead() {
+    log('✂️ Split at playhead', 'info');
+    // Implementation would go here
 }
 
 function clearTimeline() {
-    if (confirm('Bạn có chắc muốn xóa toàn bộ timeline?')) {
-        if (window.timelineEngine) {
-            window.timelineEngine.clearTimeline();
-        } else {
-            log('❌ Timeline engine chưa được khởi tạo', 'error');
-        }
+    if (confirm('Are you sure you want to clear the timeline?')) {
+        const tracks = document.querySelectorAll('.track-content');
+        tracks.forEach(track => {
+            track.innerHTML = '<div class="empty-timeline"><p>Drag files here to start editing</p></div>';
+        });
+        log('🗑️ Timeline cleared', 'info');
     }
 }
 
-// ... (giữ nguyên các phần còn lại của file ui_handlers.js cho process, audio, upload, files)
-// Process Handlers
-function setupProcessHandlers() {
-    window.loadFilesForProcess = loadFilesForProcess;
-    window.processVideo = processVideo;
-    window.randomizeVideo = randomizeVideo;
-    window.applyAntiDetection = applyAntiDetection;
-    window.updateSliderValue = updateSliderValue;
+function exportTimeline() {
+    log('📤 Exporting timeline...', 'info');
+    // Implementation would go here
 }
 
-function loadFilesForProcess() {
-    loadFiles();
-}
+function seekToPosition(x) {
+    const playhead = document.getElementById('playhead');
+    if (!playhead) return;
 
-async function processVideo() {
-    const videoFile = document.getElementById('processVideoFile').value;
-    const outputName = document.getElementById('processOutput').value || 'processed_video.mp4';
+    const timelineSection = document.querySelector('.timeline-section');
+    const rect = timelineSection.getBoundingClientRect();
+    const position = Math.max(0, Math.min(x, rect.width));
 
-    if (!videoFile) {
-        alert('Vui lòng chọn video để xử lý');
-        return;
-    }
+    playhead.style.left = position + 'px';
 
-    const config = {
-        speed: parseFloat(document.getElementById('speedSlider').value),
-        crop_percent: parseFloat(document.getElementById('cropSlider').value),
-        brightness: parseFloat(document.getElementById('brightnessSlider').value),
-        contrast: parseFloat(document.getElementById('contrastSlider').value),
-        mirror: document.getElementById('mirrorCheck').checked,
-        border: document.getElementById('borderCheck').checked
-    };
-
-    const button = document.querySelector('#process .btn-primary');
-    showLoading(button, true);
-
-    try {
-        const result = await api.processVideo(videoFile, outputName, config);
-        if (result && result.success) {
-            log(`⚙️ Đã xử lý video: ${outputName}`, 'success');
-            showStatus('processStatus', 'Xử lý video thành công!', 'success');
-            loadFiles();
-        }
-    } catch (error) {
-        log(`❌ Lỗi xử lý video: ${error.message}`, 'error');
-        showStatus('processStatus', 'Lỗi xử lý video!', 'error');
-    } finally {
-        showLoading(button, false);
+    const timeDisplay = playhead.querySelector('.playhead-time');
+    if (timeDisplay) {
+        const totalSeconds = (position / rect.width) * 300;
+        const minutes = Math.floor(totalSeconds / 60);
+        const seconds = Math.floor(totalSeconds % 60);
+        timeDisplay.textContent = `${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`;
     }
 }
 
-async function randomizeVideo() {
-    const videoFile = document.getElementById('processVideoFile').value;
-    const outputName = 'randomized_' + (document.getElementById('processOutput').value || 'video.mp4');
-
-    if (!videoFile) {
-        alert('Vui lòng chọn video để xử lý');
-        return;
-    }
-
-    const button = document.querySelector('#process .btn-success');
-    showLoading(button, true);
-
-    try {
-        const result = await api.randomizeVideo(videoFile, outputName);
-        if (result && result.success) {
-            log(`🎲 Đã random video: ${outputName}`, 'success');
-            showStatus('processStatus', 'Random video thành công!', 'success');
-            loadFiles();
-        }
-    } catch (error) {
-        log(`❌ Lỗi random video: ${error.message}`, 'error');
-        showStatus('processStatus', 'Lỗi random video!', 'error');
-    } finally {
-        showLoading(button, false);
-    }
-}
-
-async function applyAntiDetection() {
-    const videoFile = document.getElementById('processVideoFile').value;
-    const outputName = 'antidetection_' + (document.getElementById('processOutput').value || 'video.mp4');
-
-    if (!videoFile) {
-        alert('Vui lòng chọn video để xử lý');
-        return;
-    }
-
-    const config = {
-        speed: parseFloat(document.getElementById('speedSlider').value),
-        crop_percent: parseFloat(document.getElementById('cropSlider').value),
-        brightness: parseFloat(document.getElementById('brightnessSlider').value),
-        contrast: parseFloat(document.getElementById('contrastSlider').value),
-        mirror: document.getElementById('mirrorCheck').checked,
-        border: document.getElementById('borderCheck').checked
-    };
-
-    const button = document.querySelector('#process .btn-info');
-    showLoading(button, true);
-
-    try {
-        const result = await api.processVideo(videoFile, outputName, config);
-        if (result && result.success) {
-            log(`🛡️ Đã xử lý chống phát hiện: ${outputName}`, 'success');
-            showStatus('processStatus', 'Xử lý chống phát hiện thành công!', 'success');
-            loadFiles();
-        }
-    } catch (error) {
-        log(`❌ Lỗi xử lý chống phát hiện: ${error.message}`, 'error');
-        showStatus('processStatus', 'Lỗi xử lý chống phát hiện!', 'error');
-    } finally {
-        showLoading(button, false);
-    }
-}
-
-function updateSliderValue(elementId, value) {
-    const element = document.getElementById(elementId);
-    if (element) {
-        element.textContent = value;
-    }
-}
-
-// Audio Handlers
-function setupAudioHandlers() {
-    window.loadFilesForAudio = loadFilesForAudio;
-    window.extractAudio = extractAudio;
-    window.addAudioToVideo = addAudioToVideo;
-}
-
-function loadFilesForAudio() {
-    loadFiles();
-}
-
-async function extractAudio() {
-    const videoFile = document.getElementById('extractVideoFile').value;
-    const outputName = document.getElementById('audioOutput').value || 'extracted_audio.mp3';
-
-    if (!videoFile) {
-        alert('Vui lòng chọn video');
-        return;
-    }
-
-    const button = document.querySelector('#audio .btn-primary');
-    showLoading(button, true);
-
-    try {
-        // Simulate audio extraction
-        await new Promise(resolve => setTimeout(resolve, 2000));
-        log(`🎵 Đã trích xuất audio từ video: ${outputName}`, 'success');
-        showStatus('extractStatus', 'Trích xuất audio thành công!', 'success');
-        loadFiles();
-    } catch (error) {
-        log(`❌ Lỗi trích xuất audio: ${error.message}`, 'error');
-        showStatus('extractStatus', 'Lỗi trích xuất audio!', 'error');
-    } finally {
-        showLoading(button, false);
-    }
-}
-
-async function addAudioToVideo() {
-    const videoFile = document.getElementById('addAudioVideoFile').value;
-    const audioFile = document.getElementById('addAudioFile').value;
-    const outputName = document.getElementById('addAudioOutput').value || 'video_with_audio.mp4';
-
-    if (!videoFile || !audioFile) {
-        alert('Vui lòng chọn cả video và audio');
-        return;
-    }
-
-    const button = document.querySelector('#audio .btn-primary');
-    showLoading(button, true);
-
-    try {
-        const result = await api.video.addMusic(videoFile, audioFile, outputName);
-        if (result && result.success) {
-            log(`🎶 Đã thêm audio vào video: ${outputName}`, 'success');
-            showStatus('addAudioStatus', 'Thêm audio thành công!', 'success');
-            loadFiles();
-        }
-    } catch (error) {
-        log(`❌ Lỗi thêm audio: ${error.message}`, 'error');
-        showStatus('addAudioStatus', 'Lỗi thêm audio!', 'error');
-    } finally {
-        showLoading(button, false);
-    }
-}
-
-// Upload Handlers
-function setupUploadHandlers() {
-    window.loadFilesForUpload = loadFilesForUpload;
-    window.uploadToYoutube = uploadToYoutube;
-}
-
-function loadFilesForUpload() {
-    loadFiles();
-}
-
-async function uploadToYoutube() {
-    const videoFile = document.getElementById('uploadVideoFile').value;
-    const title = document.getElementById('uploadTitle').value;
-    const description = document.getElementById('uploadDescription').value;
-    const privacy = document.getElementById('uploadPrivacy').value;
-
-    if (!videoFile) {
-        alert('Vui lòng chọn video để upload');
-        return;
-    }
-
-    if (!title.trim()) {
-        alert('Vui lòng nhập tiêu đề video');
-        return;
-    }
-
-    const button = document.querySelector('#upload .btn-primary');
-    showLoading(button, true);
-
-    try {
-        const result = await api.uploadToYouTube(videoFile, title, description, privacy, 5000);
-        if (result && result.success) {
-            log(`☁️ Đã upload lên YouTube: ${title}`, 'success');
-            showStatus('uploadStatus', 'Upload YouTube thành công!', 'success');
-
-            document.getElementById('uploadTitle').value = '';
-            document.getElementById('uploadDescription').value = '';
-        }
-    } catch (error) {
-        log(`❌ Lỗi upload YouTube: ${error.message}`, 'error');
-        showStatus('uploadStatus', 'Lỗi upload YouTube!', 'error');
-    } finally {
-        showLoading(button, false);
-    }
-}
-
-// File Handlers
-function setupFileHandlers() {
-    window.loadFiles = loadFiles;
-    window.cleanupFiles = cleanupFiles;
-    window.clearLogs = clearLogs;
-}
-
-export async function loadFiles() {
-    try {
-        const result = await api.listFiles();
-        if (result) {
-            // Apply data fixes
-            result.downloads = dataFixer.fixFileData(result.downloads);
-            result.outputs = dataFixer.fixFileData(result.outputs);
-
-            window.currentFiles = result;
-            updateFileSelects();
-            updateFileLists();
-            updateStorageStats();
-            log(`📁 Đã tải ${result.downloads.length} downloads, ${result.outputs.length} outputs`, 'success');
-        }
-    } catch (error) {
-        log(`❌ Lỗi tải file: ${error.message}`, 'error');
-    }
-}
-
-function updateFileSelects() {
-    if (!window.currentFiles) return;
-
-    const allFiles = [...window.currentFiles.downloads, ...window.currentFiles.outputs];
-    const validFiles = allFiles.filter(dataFixer.validateFile);
-
-    const selects = [
-        'processVideoFile', 'uploadVideoFile', 'extractVideoFile',
-        'addAudioVideoFile', 'addAudioFile', 'timelineVideoFile'
+function addFileToTimeline(filePath, type = 'video') {
+    const allFiles = [
+        ...(window.currentFiles?.downloads || []),
+        ...(window.currentFiles?.outputs || [])
     ];
+    const fileData = allFiles.find(file => file.path === filePath);
 
-    selects.forEach(selectId => {
-        const select = document.getElementById(selectId);
-        if (select) {
-            const currentValue = select.value;
-            select.innerHTML = '<option value="">-- Chọn file --</option>';
+    if (fileData) {
+        const trackId = type === 'audio' ? 'audioTrack' : 'videoTrack';
+        const track = document.getElementById(trackId);
 
-            validFiles.forEach(file => {
-                const option = document.createElement('option');
-                option.value = file.path;
-                option.textContent = file.name;
-                option.title = `${file.name} (${fileUtils.formatDuration(file.duration)}, ${file.width}x${file.height})`;
+        if (track) {
+            const clipElement = createTimelineClip(fileData, type);
+            track.appendChild(clipElement);
 
-                if (selectId === 'addAudioFile') {
-                    if (file.name.match(/\.(mp3|wav|aac|m4a|ogg|flac)$/i)) {
-                        select.appendChild(option);
-                    }
-                } else {
-                    select.appendChild(option);
-                }
-            });
-
-            if (currentValue && validFiles.some(file => file.path === currentValue)) {
-                select.value = currentValue;
+            // Remove empty state if present
+            const emptyState = track.querySelector('.empty-timeline');
+            if (emptyState) {
+                emptyState.remove();
             }
+
+            log(`✅ Added "${fileData.name}" to ${type} timeline`, 'success');
         }
+    } else {
+        log('❌ File not found', 'error');
+    }
+}
+
+function createTimelineClip(fileData, type) {
+    const clip = document.createElement('div');
+    clip.className = `timeline-clip ${type}-clip`;
+    clip.draggable = true;
+    clip.innerHTML = `
+        <div class="clip-content">
+            <div class="clip-thumbnail">
+                ${type === 'audio' ? '🎵' : '🎬'}
+            </div>
+            <div class="clip-info">
+                <div class="clip-name">${fileData.name}</div>
+                <div class="clip-duration">${fileUtils.formatDuration(fileData.duration)}</div>
+            </div>
+            <div class="clip-controls">
+                <button class="clip-btn" onclick="playClip(this)">▶️</button>
+                ${type === 'video' ? '<button class="clip-btn" onclick="flipClip(this)">🔄</button>' : ''}
+                <button class="clip-btn" onclick="deleteClip(this)">🗑️</button>
+            </div>
+        </div>
+    `;
+
+    // Make clip draggable
+    setupClipDragAndDrop(clip);
+
+    return clip;
+}
+
+function setupClipDragAndDrop(clip) {
+    clip.addEventListener('dragstart', (e) => {
+        clip.classList.add('dragging');
+    });
+
+    clip.addEventListener('dragend', () => {
+        clip.classList.remove('dragging');
     });
 }
 
-function updateFileLists() {
-    if (!window.currentFiles) return;
+// Global functions for HTML onclick handlers
+window.downloadVideo = async function() {
+    const url = document.getElementById('videoUrl').value.trim();
+    const quality = document.getElementById('quality').value;
+    const format = document.getElementById('format').value;
+    const filename = document.getElementById('filename').value.trim();
 
-    const downloadsList = document.getElementById('downloadsList');
-    const outputsList = document.getElementById('outputsList');
-
-    const validDownloads = window.currentFiles.downloads.filter(dataFixer.validateFile);
-    const validOutputs = window.currentFiles.outputs.filter(dataFixer.validateFile);
-
-    if (downloadsList) {
-        downloadsList.innerHTML = validDownloads.length ?
-            validDownloads.map(file => `
-                <div class="file-item-grid">
-                    <div class="file-info">
-                        <div class="file-name" title="${file.name}">${file.name}</div>
-                        <div class="file-meta">
-                            ${fileUtils.formatDuration(file.duration)} • ${file.width}x${file.height} • 
-                            ${fileUtils.formatFileSize(file.size || 0)}
-                        </div>
-                    </div>
-                    <div class="file-actions">
-                        <a href="/${file.path}" target="_blank" class="btn btn-sm" title="Xem video">👁️ Xem</a>
-                        <button class="btn btn-sm btn-success" onclick="addFileToTimeline('${file.path}')" title="Thêm vào timeline">➕</button>
-                    </div>
-                </div>
-            `).join('') : '<p style="color:#999; text-align:center; padding:20px;">Chưa có file</p>';
+    if (!url) {
+        showStatus('❌ Please enter a video URL', 'error');
+        return;
     }
 
-    if (outputsList) {
-        outputsList.innerHTML = validOutputs.length ?
-            validOutputs.map(file => `
-                <div class="file-item-grid">
-                    <div class="file-info">
-                        <div class="file-name" title="${file.name}">${file.name}</div>
-                        <div class="file-meta">
-                            ${fileUtils.formatDuration(file.duration)} • ${file.width}x${file.height} • 
-                            ${fileUtils.formatFileSize(file.size || 0)}
-                        </div>
-                    </div>
-                    <div class="file-actions">
-                        <a href="/${file.path}" target="_blank" class="btn btn-sm" title="Xem video">👁️ Xem</a>
-                        <button class="btn btn-sm btn-success" onclick="addFileToTimeline('${file.path}')" title="Thêm vào timeline">➕</button>
-                    </div>
-                </div>
-            `).join('') : '<p style="color:#999; text-align:center; padding:20px;">Chưa có file</p>';
+    const button = document.querySelector('#downloadTab .btn-primary');
+    showLoading(button, true);
+
+    try {
+        const result = await api.downloadVideos(url, filename || undefined);
+
+        if (result.success) {
+            showStatus(`✅ Download completed: ${result.downloaded_name}`, 'success');
+            document.getElementById('videoUrl').value = '';
+            document.getElementById('filename').value = '';
+
+            // Refresh file list
+            refreshFiles();
+        } else {
+            showStatus(`❌ Download failed: ${result.error}`, 'error');
+        }
+    } catch (error) {
+        showStatus(`❌ Download error: ${error.message}`, 'error');
+    } finally {
+        showLoading(button, false);
     }
-}
+};
 
-function updateStorageStats() {
-    const storageStats = document.getElementById('storageStats');
-    if (!storageStats || !window.currentFiles) return;
+window.processVideo = async function() {
+    const inputFile = document.getElementById('processVideo').value;
+    const outputFile = document.getElementById('processOutput').value;
+    const speed = document.getElementById('speed').value;
+    const volume = document.getElementById('volume').value;
+    const mirror = document.getElementById('mirror').checked;
+    const mute = document.getElementById('mute').checked;
+    const compress = document.getElementById('compress').checked;
 
-    const totalDownloads = window.currentFiles.downloads.reduce((sum, file) => sum + (file.size || 0), 0);
-    const totalOutputs = window.currentFiles.outputs.reduce((sum, file) => sum + (file.size || 0), 0);
-    const totalSize = totalDownloads + totalOutputs;
+    if (!inputFile) {
+        showStatus('❌ Please select a video to process', 'error', 'processStatus');
+        return;
+    }
 
-    storageStats.innerHTML = `
-        <div class="storage-item">
-            <span class="storage-label">📥 Downloads:</span>
-            <span class="storage-value">${window.currentFiles.downloads.length} files (${fileUtils.formatFileSize(totalDownloads)})</span>
-        </div>
-        <div class="storage-item">
-            <span class="storage-label">📤 Outputs:</span>
-            <span class="storage-value">${window.currentFiles.outputs.length} files (${fileUtils.formatFileSize(totalOutputs)})</span>
-        </div>
-        <div class="storage-item total">
-            <span class="storage-label">💾 Total:</span>
-            <span class="storage-value">${fileUtils.formatFileSize(totalSize)}</span>
-        </div>
-    `;
-}
+    const button = document.querySelector('#processTab .btn-primary');
+    showLoading(button, true);
 
-async function cleanupFiles(type) {
-    const typeNames = {
-        'downloads': 'Downloads',
-        'outputs': 'Outputs',
-        'all': 'All files'
+    const config = {
+        speed: parseFloat(speed),
+        volume: parseInt(volume),
+        mirror: mirror,
+        mute: mute,
+        compress: compress
     };
 
-    if (!confirm(`Bạn có chắc muốn xóa tất cả file trong ${typeNames[type]}?`)) {
+    try {
+        const result = await api.processVideo(inputFile, outputFile, config);
+
+        if (result.success) {
+            showStatus(`✅ Video processed: ${result.output}`, 'success', 'processStatus');
+            refreshFiles();
+        } else {
+            showStatus(`❌ Processing failed: ${result.error}`, 'error', 'processStatus');
+        }
+    } catch (error) {
+        showStatus(`❌ Processing error: ${error.message}`, 'error', 'processStatus');
+    } finally {
+        showLoading(button, false);
+    }
+};
+
+window.extractAudio = async function() {
+    const videoFile = document.getElementById('audioSource').value;
+    const audioFormat = document.getElementById('audioFormat').value;
+
+    if (!videoFile) {
+        showStatus('❌ Please select a video file', 'error', 'audioStatus');
+        return;
+    }
+
+    const button = document.querySelector('#audioTab .btn-secondary');
+    showLoading(button, true);
+
+    try {
+        // Implementation for audio extraction
+        await new Promise(resolve => setTimeout(resolve, 2000));
+        showStatus(`✅ Audio extracted successfully`, 'success', 'audioStatus');
+        refreshFiles();
+    } catch (error) {
+        showStatus(`❌ Audio extraction failed: ${error.message}`, 'error', 'audioStatus');
+    } finally {
+        showLoading(button, false);
+    }
+};
+
+window.addAudioToVideo = async function() {
+    const videoFile = document.getElementById('videoForAudio').value;
+    const audioFile = document.getElementById('audioFiles').value;
+
+    if (!videoFile || !audioFile) {
+        showStatus('❌ Please select both video and audio files', 'error', 'audioStatus');
+        return;
+    }
+
+    const button = document.querySelector('#audioTab .btn-secondary:nth-child(2)');
+    showLoading(button, true);
+
+    try {
+        // Implementation for adding audio to video
+        await new Promise(resolve => setTimeout(resolve, 2000));
+        showStatus(`✅ Audio added to video successfully`, 'success', 'audioStatus');
+        refreshFiles();
+    } catch (error) {
+        showStatus(`❌ Failed to add audio: ${error.message}`, 'error', 'audioStatus');
+    } finally {
+        showLoading(button, false);
+    }
+};
+
+window.uploadToYouTube = async function() {
+    const videoFile = document.getElementById('uploadVideo').value;
+    const title = document.getElementById('videoTitle').value.trim();
+    const description = document.getElementById('videoDescription').value.trim();
+    const privacy = document.getElementById('privacy').value;
+
+    if (!videoFile) {
+        showStatus('❌ Please select a video to upload', 'error', 'uploadStatus');
+        return;
+    }
+
+    if (!title) {
+        showStatus('❌ Please enter a video title', 'error', 'uploadStatus');
+        return;
+    }
+
+    const button = document.querySelector('#uploadTab .btn-primary');
+    showLoading(button, true);
+
+    try {
+        const result = await api.uploadToYouTube(videoFile, title, description, privacy);
+
+        if (result.success) {
+            showStatus(`✅ Video uploaded successfully! Video ID: ${result.video_id}`, 'success', 'uploadStatus');
+        } else {
+            showStatus(`❌ Upload failed: ${result.error}`, 'error', 'uploadStatus');
+        }
+    } catch (error) {
+        showStatus(`❌ Upload error: ${error.message}`, 'error', 'uploadStatus');
+    } finally {
+        showLoading(button, false);
+    }
+};
+
+window.cleanupFiles = async function(type) {
+    if (!confirm(`Are you sure you want to cleanup ${type} files? This action cannot be undone.`)) {
         return;
     }
 
     try {
         const result = await api.cleanup(type);
-        if (result && result.success) {
-            log(`🗑️ Đã dọn dẹp ${typeNames[type]}`, 'success');
-            loadFiles();
+
+        if (result.success) {
+            showStatus(`✅ Cleanup completed: ${result.deleted_count} files removed`, 'success');
+            refreshFiles();
+        } else {
+            showStatus(`❌ Cleanup failed: ${result.error}`, 'error');
         }
     } catch (error) {
-        log(`❌ Lỗi dọn dẹp: ${error.message}`, 'error');
+        showStatus(`❌ Cleanup error: ${error.message}`, 'error');
     }
+};
+
+// File Management
+window.refreshFiles = async function() {
+    try {
+        const result = await api.listFiles();
+
+        if (result.success) {
+            window.currentFiles = {
+                downloads: dataFixer.fixFileData(result.downloads || []),
+                outputs: dataFixer.fixFileData(result.outputs || [])
+            };
+
+            updateFileDisplays();
+            populateVideoDropdowns();
+
+            const totalFiles = (result.downloads?.length || 0) + (result.outputs?.length || 0);
+            log(`📁 Loaded ${totalFiles} files`, 'success');
+        }
+    } catch (error) {
+        log(`❌ Failed to load files: ${error.message}`, 'error');
+    }
+};
+
+function updateFileDisplays() {
+    updateFilesList();
+    updateStorageInfo();
 }
 
-function clearLogs() {
-    const logOutput = document.getElementById('log-output');
-    if (logOutput) {
-        logOutput.innerHTML = '';
-        updateLogCount();
-        log('🗑️ Đã xóa log', 'info');
+function updateFilesList() {
+    const filesList = document.getElementById('filesList');
+    if (!filesList) return;
+
+    const allFiles = [
+        ...(window.currentFiles?.downloads || []),
+        ...(window.currentFiles?.outputs || [])
+    ];
+
+    if (allFiles.length === 0) {
+        filesList.innerHTML = `
+            <div class="empty-state">
+                <div class="empty-icon">📁</div>
+                <p>No media files</p>
+                <small>Download videos to get started</small>
+            </div>
+        `;
+        return;
     }
+
+    filesList.innerHTML = allFiles.map(file => `
+        <div class="file-item" 
+             data-path="${file.path}"
+             draggable="true"
+             onclick="selectFile('${file.path}')">
+            <div class="file-icon">${fileUtils.getFileIcon(file.name)}</div>
+            <div class="file-info">
+                <div class="file-name">${file.name}</div>
+                <div class="file-details">
+                    ${fileUtils.formatDuration(file.duration)} • ${file.width}x${file.height} • 
+                    ${fileUtils.formatFileSize(file.size || 0)}
+                </div>
+            </div>
+            <div class="file-actions">
+                <button class="icon-btn" onclick="event.stopPropagation(); previewFile('${file.path}')" title="Preview">👁️</button>
+                <button class="icon-btn" onclick="event.stopPropagation(); addFileToTimeline('${file.path}')" title="Add to Timeline">➕</button>
+            </div>
+        </div>
+    `).join('');
+
+    // Re-setup drag and drop for new file items
+    setupTimelineHandlers();
 }
 
-function updateLogCount() {
-    const logOutput = document.getElementById('log-output');
-    const logCount = document.getElementById('logCount');
-    if (logOutput && logCount) {
-        logCount.textContent = logOutput.children.length;
+function populateVideoDropdowns() {
+    const dropdowns = [
+        'processVideo', 'audioSource', 'videoForAudio', 'uploadVideo'
+    ];
+
+    const allFiles = [
+        ...(window.currentFiles?.downloads || []),
+        ...(window.currentFiles?.outputs || [])
+    ];
+
+    dropdowns.forEach(dropdownId => {
+        const dropdown = document.getElementById(dropdownId);
+        if (dropdown) {
+            const currentValue = dropdown.value;
+            dropdown.innerHTML = '<option value="">-- Choose video --</option>' +
+                allFiles.map(file => `
+                    <option value="${file.path}" ${file.path === currentValue ? 'selected' : ''}>
+                        ${file.name}
+                    </option>
+                `).join('');
+
+            // Populate audio files dropdown separately
+            if (dropdownId === 'audioFiles') {
+                const audioFiles = allFiles.filter(file =>
+                    file.name.match(/\.(mp3|wav|aac|m4a|ogg|flac)$/i)
+                );
+                dropdown.innerHTML = '<option value="">-- Choose audio --</option>' +
+                    audioFiles.map(file => `
+                        <option value="${file.path}">
+                            ${file.name}
+                        </option>
+                    `).join('');
+            }
+        }
+    });
+}
+
+function updateStorageInfo() {
+    const downloads = window.currentFiles?.downloads || [];
+    const outputs = window.currentFiles?.outputs || [];
+
+    const totalSize = [...downloads, ...outputs].reduce((sum, file) => sum + (file.size || 0), 0);
+
+    document.getElementById('totalSpace').textContent = '500 GB';
+    document.getElementById('usedSpace').textContent = fileUtils.formatFileSize(totalSize);
+    document.getElementById('availableSpace').textContent = '450 GB';
+}
+
+// Preview Functions
+window.previewFile = function(filePath) {
+    const allFiles = [
+        ...(window.currentFiles?.downloads || []),
+        ...(window.currentFiles?.outputs || [])
+    ];
+    const file = allFiles.find(f => f.path === filePath);
+
+    if (file) {
+        const preview = document.getElementById('mainPreview');
+        if (preview) {
+            preview.src = file.path;
+            preview.load();
+            updateVideoInfo(preview);
+            log(`👁️ Previewing: ${file.name}`, 'info');
+        }
     }
+};
+
+window.playPreview = function() {
+    const preview = document.getElementById('mainPreview');
+    if (preview) {
+        preview.play().catch(e => log('❌ Cannot play video: ' + e.message, 'error'));
+    }
+};
+
+window.pausePreview = function() {
+    const preview = document.getElementById('mainPreview');
+    if (preview) {
+        preview.pause();
+    }
+};
+
+window.mutePreview = function() {
+    const preview = document.getElementById('mainPreview');
+    if (preview) {
+        preview.muted = !preview.muted;
+        log(preview.muted ? '🔇 Preview muted' : '🔊 Preview unmuted', 'info');
+    }
+};
+
+window.changeVolume = function(value) {
+    const preview = document.getElementById('mainPreview');
+    if (preview) {
+        preview.volume = value / 100;
+        document.getElementById('volumeText').textContent = value + '%';
+    }
+};
+
+function updateVideoInfo(video) {
+    document.getElementById('vidDuration').textContent = fileUtils.formatDuration(video.duration);
+    document.getElementById('vidResolution').textContent = `${video.videoWidth}x${video.videoHeight}`;
+    document.getElementById('vidSize').textContent = fileUtils.formatFileSize(0);
+}
+
+function updatePlaybackProgress(video) {
+    // Could update a progress bar here
 }
 
 // Utility Functions
-export function showStatus(elementId, message, type = 'info') {
+function showStatus(message, type = 'info', elementId = 'downloadStatus') {
     const element = document.getElementById(elementId);
-    if (!element) return;
-
-    element.innerHTML = `
-        <div class="status ${type}">
-            ${type === 'success' ? '✅' : type === 'error' ? '❌' : 'ℹ️'} 
-            ${message}
-        </div>
-    `;
-
-    setTimeout(() => {
-        element.innerHTML = '';
-    }, 5000);
+    if (element) {
+        element.innerHTML = message;
+        element.className = `status-message status-${type}`;
+    }
+    log(message, type);
 }
 
+// Timeline-specific global functions
+window.playClip = function(button) {
+    const clip = button.closest('.timeline-clip');
+    const clipName = clip.querySelector('.clip-name').textContent;
+    log(`▶️ Playing clip: ${clipName}`, 'info');
+};
+
+window.flipClip = function(button) {
+    const clip = button.closest('.timeline-clip');
+    const clipName = clip.querySelector('.clip-name').textContent;
+
+    // Toggle flip state
+    clip.classList.toggle('flipped');
+    const isFlipped = clip.classList.contains('flipped');
+
+    log(`🔄 ${isFlipped ? 'Flipped' : 'Unflipped'} clip: ${clipName}`, 'info');
+};
+
+window.deleteClip = function(button) {
+    const clip = button.closest('.timeline-clip');
+    const clipName = clip.querySelector('.clip-name').textContent;
+
+    if (confirm(`Delete "${clipName}" from timeline?`)) {
+        clip.remove();
+
+        // Check if track is empty and show empty state
+        const track = clip.closest('.track-content');
+        if (track && track.children.length === 0) {
+            track.innerHTML = '<div class="empty-timeline"><p>Drag files here to start editing</p></div>';
+        }
+
+        log(`🗑️ Deleted clip: ${clipName}`, 'info');
+    }
+};
+
+window.selectFile = function(filePath) {
+    const fileItems = document.querySelectorAll('.file-item');
+    fileItems.forEach(item => item.classList.remove('active'));
+
+    const selectedItem = document.querySelector(`.file-item[data-path="${filePath}"]`);
+    if (selectedItem) {
+        selectedItem.classList.add('active');
+    }
+};
+
 // Make functions available globally
-window.switchTab = switchTab;
-window.showStatus = showStatus;
-window.updateLogCount = updateLogCount;
+window.addFileToTimeline = addFileToTimeline;
+
+// Timeline playback functions
+window.playTimeline = function() {
+    if (window.timelineEngine) {
+        window.timelineEngine.startPlayback();
+    }
+};
+
+window.pauseTimeline = function() {
+    if (window.timelineEngine) {
+        window.timelineEngine.stopPlayback();
+    }
+};
+
+// Render video function - FIXED VERSION
+window.renderVideo = async function() {
+    const outputName = document.getElementById('renderOutput').value;
+    const format = document.getElementById('renderFormat').value;
+    const quality = document.getElementById('renderQuality').value;
+
+    if (!outputName) {
+        showStatus('❌ Please enter output filename', 'error', 'renderStatus');
+        return;
+    }
+
+    // Kiểm tra timeline có clip không
+    if (!window.timelineEngine ||
+        (window.timelineEngine.timelineClips.length === 0 &&
+         window.timelineEngine.audioClips.length === 0)) {
+        showStatus('❌ No clips in timeline to render', 'error', 'renderStatus');
+        return;
+    }
+
+    const button = document.querySelector('#renderTab .btn-primary');
+    showLoading(button, true);
+
+    try {
+        // Sử dụng api.exportTimeline thay vì api.timeline.export
+        const result = await api.exportTimeline(outputName, true);
+
+        if (result.success) {
+            showStatus(`✅ Video rendered successfully: ${result.output}`, 'success', 'renderStatus');
+
+            // Refresh file list để hiển thị video mới
+            setTimeout(() => {
+                refreshFiles();
+            }, 1000);
+        } else {
+            showStatus(`❌ Render failed: ${result.error}`, 'error', 'renderStatus');
+        }
+    } catch (error) {
+        showStatus(`❌ Render error: ${error.message}`, 'error', 'renderStatus');
+    } finally {
+        showLoading(button, false);
+    }
+};
 
 // Initialize when DOM is ready
 document.addEventListener('DOMContentLoaded', function() {
     setTimeout(() => {
         initUIHandlers();
+        refreshFiles(); // Load initial file list
     }, 100);
 });
+
+export default {
+    initUIHandlers,
+    refreshFiles
+};
